@@ -123,10 +123,10 @@
        counter till. The heading spans the whole grid row. */
     /* Category colours. Each category has one (catColor()): its pill at the top
        is outlined in it, and its product cards carry a light wash of it with a
-       deeper top edge. In the All view a hair-thin line in the next category's
-       colour runs across the grid where one category ends (.cat-divider). That is what tells the categories apart in the All view, so the
-       grid needs no heading rows between them — those rows cost a line of
-       screen per category. --cat is set per element. */
+       deeper top edge. In the All view the first tile of each category after
+       the first gets a short vertical bar in the gap on its left (.cat-start),
+       so the categories flow on in the same rows with no space spent between
+       them: no heading rows, no new row per category. --cat is set per element. */
     .pill.cat { background: white; border: 2px solid var(--cat); color: var(--cat-ink); }
     .pill.cat .n { opacity: 0.7; }
     .pill.all { background: white; border: 2px solid #5b524d; color: #3a3330; }
@@ -139,9 +139,8 @@
        the card still has a shape, and dark text (pastel text would not read). */
     /* The shades come from catVars() as plain colours (see there for why). */
     .prod-card.tinted { background: var(--cat-bg); border-color: var(--cat-line); box-shadow: inset 0 4px 0 var(--cat-edge); }
-    /* Where one category ends and the next begins: about 4px of screen, not a
-       heading row. */
-    .cat-divider { grid-column: 1 / -1; height: 2px; margin: -1px 2px; border-radius: 2px; background: var(--cat-edge); opacity: 0.7; }
+    /* Drawn inside the 5px grid gap, so it moves nothing. */
+    .prod-card.cat-start::before { content: ''; position: absolute; left: -4px; top: 18%; bottom: 18%; width: 3px; border-radius: 2px; background: var(--cat-edge); }
     .prod-card.tinted .price { color: var(--cat-ink); }
     /* One row per cart line: name (unit price under it) | − qty + | line total
        | ×. Two rows a line, 44px buttons and roomy gaps showed only three or
@@ -848,7 +847,8 @@
         return true;
       });
       if (!filtered.length) { $('product-grid').innerHTML = '<div class="empty" style="grid-column:1/-1;">No products</div>'; return; }
-      const card = (p) => {
+      // start: the first tile of a category in the All view (.cat-start).
+      const card = (p, start) => {
         const eff = p.discount_price || p.selling_price;
         const priceHtml = p.discount_price
           ? `<div class="price"><s>${fmt(p.selling_price)}</s>${fmt(eff)}</div>`
@@ -873,7 +873,7 @@
         const portionLine = !p.portion ? '' : (portionOut
           ? `<div style="font-size:0.6rem;font-weight:700;color:#2563eb;line-height:1.15;">Open ${escapeHtml(portionLimit(p).ingredient_name || 'ingredient')}</div>`
           : `<div style="font-size:0.6rem;font-weight:700;color:#2563eb;line-height:1.15;">${p.portion.servings_left} left in opened</div>`);
-        return `<div class="prod-card tinted" onclick="addToCart(${p.id})" style="position:relative;${catVars(p.category)}${portionOut ? 'opacity:0.5;' : ''}">${badge}<div class="name">${escapeHtml(p.name)}</div>${priceHtml}${portionLine}</div>`;
+        return `<div class="prod-card tinted${start ? ' cat-start' : ''}" onclick="addToCart(${p.id})" style="position:relative;${catVars(p.category)}${portionOut ? 'opacity:0.5;' : ''}">${badge}<div class="name">${escapeHtml(p.name)}</div>${priceHtml}${portionLine}</div>`;
       };
       // Viewing All with no search: kept together by category in the admin's
       // order, as on the counter till, but with no heading rows — each
@@ -881,13 +881,13 @@
       // starts and ends. A chosen
       // category or a search is already narrow, so that stays as it comes.
       if (activeCat || q) {
-        $('product-grid').innerHTML = filtered.map(card).join('');
+        $('product-grid').innerHTML = filtered.map(p => card(p)).join('');
         return;
       }
       const groups = {};
       filtered.forEach(p => { (groups[p.category] = groups[p.category] || []).push(p); });
       $('product-grid').innerHTML = sortCategoriesPOS(Object.keys(groups))
-        .map((cat, i) => (i ? `<div class="cat-divider" style="${catVars(cat)}"></div>` : '') + groups[cat].map(card).join('')).join('');
+        .map((cat, i) => groups[cat].map((p, j) => card(p, i > 0 && j === 0)).join('')).join('');
     }
 
     function addToCart(id) {

@@ -926,7 +926,8 @@
         return true;
       });
 
-      const card = (p) => {
+      // start: the first tile of a category in the All view (.cat-start).
+      const card = (p, start) => {
         const effective = p.discount_price || p.selling_price;
         const priceHtml = p.discount_price
           ? `<div class="product-price"><s class="text-muted" style="font-size:0.8rem">${formatCurrency(p.selling_price)}</s> <span class="text-danger">${formatCurrency(effective)}</span></div>`
@@ -959,7 +960,7 @@
           ? `<div style="font-size:0.7rem;font-weight:700;color:#0d6efd;">Open ${escapeHtml(portionLimit(p).ingredient_name || 'ingredient')}</div>`
           : `<div title="${portion.servings_left} more can be made from what is opened" style="font-size:0.7rem;font-weight:700;color:#0d6efd;">${portion.servings_left} left in opened</div>`);
         return `
-        <div class="product-card tinted" onclick="addToCart(${p.id})" style="position:relative;${catVars(p.category)}${portionOut ? 'opacity:0.5;' : ''}">
+        <div class="product-card tinted${start ? ' cat-start' : ''}" onclick="addToCart(${p.id})" style="position:relative;${catVars(p.category)}${portionOut ? 'opacity:0.5;' : ''}">
           ${badge}
           <div class="product-name">${p.name}</div>
           ${priceHtml}${portionLine}
@@ -978,12 +979,13 @@
       // category, which took so much room the till needed scrolling on a PC.
       // A chosen category or a search is already narrow: as it comes.
       if (activeCategory || search) {
-        container.innerHTML = `<div class="product-grid">${filtered.map(card).join('')}</div>`;
+        container.innerHTML = `<div class="product-grid">${filtered.map(p => card(p)).join('')}</div>`;
       } else {
         const groups = {};
         filtered.forEach(p => { (groups[p.category] = groups[p.category] || []).push(p); });
-        // A hair-thin line in the next category's colour where one ends.
-        container.innerHTML = `<div class="product-grid">${sortCategories(Object.keys(groups)).map((cat, i) => (i ? `<div class="cat-divider" style="${catVars(cat)}"></div>` : '') + groups[cat].map(card).join('')).join('')}</div>`;
+        // The categories flow on in the same rows; the first tile of each one
+        // after the first carries a short vertical bar in the gap on its left.
+        container.innerHTML = `<div class="product-grid">${sortCategories(Object.keys(groups)).map((cat, i) => groups[cat].map((p, j) => card(p, i > 0 && j === 0)).join('')).join('')}</div>`;
       }
     }
 
