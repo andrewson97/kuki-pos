@@ -1,7 +1,10 @@
 // ===== Closing the drawer: stock sync + admin approvals =====
 // Shared by the desktop (views/cash.html) and mobile (views/m-cash.html) Cash
 // Drawer pages, so the two cannot drift on rules that decide whether a drawer
-// may close. The server is the authority on all of it (src/routes/cash.ts,
+// may close. The Bills pages (views/bills.html, views/m-bills.html) load it for
+// askAdmin / wireRefundDecision, and the Users page for ledgerHtml. Its panels
+// carry their own styles (injectStyles) so they work under Bootstrap and under
+// mobile.css alike, including at phone width. The server is the authority on all of it (src/routes/cash.ts,
 // src/services/closing.ts); this file only shows where things stand and sends
 // what the person at the till does.
 //
@@ -77,6 +80,37 @@ window.Closing = (() => {
       .cc-denoms .cc-input { width: 100%; max-width: 120px; }
       .cc-total { font-size: 1.05rem; font-weight: 700; margin-top: 8px; }
       .cc-you { background: #dbeafe; color: #1e40af; border-radius: 999px; padding: 1px 8px; font-size: 0.75rem; font-weight: 700; margin-left: 4px; }
+      .cc-btn-sm { padding: 2px 8px; }
+      /* A wide table (the admin's stock review has five columns) scrolls inside
+         its box rather than pushing the whole page sideways on a phone. */
+      .cc-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+      /* Phone widths. The shop is run from an Android phone, so every panel
+         here has to be usable by thumb: 44px tap targets, 16px inputs (smaller
+         ones make the browser zoom in on focus), and dialogs that slide up from
+         the bottom like the mobile pages' own sheets instead of a small box in
+         the middle. Branched on the viewport, not on which page loaded this
+         file: the mobile pages (m-cash, m-bills) always match, and so does a
+         desktop page forced onto a phone with ?desktop=1 — the same thumb
+         needs the same targets. A desktop page on a PC never matches, so it
+         looks exactly as before. */
+      @media (max-width: 640px) {
+        .cc-box { padding: 12px; font-size: 0.95rem; }
+        .cc-btn { min-height: 44px; padding: 10px 16px; font-size: 0.95rem; }
+        .cc-row .cc-btn { flex: 1 1 auto; }
+        .cc-btn-sm { min-height: 44px; padding: 8px 12px; }
+        .cc-input { width: 84px; min-height: 44px; font-size: 16px; }
+        .cc-text { min-height: 44px; padding: 10px 12px; font-size: 16px; }
+        .cc-table td { padding: 8px 4px; }
+        .cc-link { display: inline-block; padding: 10px 2px; }
+        .cc-charge label.cc-opt { min-height: 44px; }
+        .cc-charge input[type="radio"] { width: 22px; height: 22px; flex: none; }
+        .cc-charge label.cc-opt .cc-input { flex: none; width: 96px; }
+        .cc-denoms { gap: 8px 12px; }
+        .cc-denoms .cc-input { max-width: none; }
+        .cc-overlay { align-items: flex-end; padding: 0; }
+        .cc-dialog { max-width: none; max-height: 92vh; border-radius: 18px 18px 0 0; padding: 18px 16px calc(22px + env(safe-area-inset-bottom, 0px)); }
+      }
     `;
     document.head.appendChild(s);
   }
@@ -207,7 +241,7 @@ window.Closing = (() => {
   // is charged (an opening shortfall: the last holder or the opener).
   function chargeHtml(amount, who, editable, hint) {
     const n = ++chargeSeq;
-    const amountBox = editable ? `&nbsp;Rs <input class="cc-input" type="number" min="0" step="any" data-role="charge-amount" value="${esc(String(round2(amount)))}">` : '';
+    const amountBox = editable ? `&nbsp;Rs <input class="cc-input" type="number" min="0" step="any" inputmode="decimal" data-role="charge-amount" value="${esc(String(round2(amount)))}">` : '';
     const options = Array.isArray(who)
       ? who.map((o, i) => `<label class="cc-opt"><input type="radio" name="cc-ch-${n}" value="charge:${esc(o.key)}"${i === 0 ? ' checked' : ''}> Charge to ${esc(o.label || o.name)}${i === 0 ? amountBox : ''}</label>`).join('')
       : `<label class="cc-opt"><input type="radio" name="cc-ch-${n}" value="charge" checked> Charge to ${esc(who || 'the holder')}'s pending account
@@ -291,14 +325,14 @@ window.Closing = (() => {
     if (!el) return;
     const owe = Number(today && today.my_balance) || 0;
     const account = owe > 0.005
-      ? `<div class="cc-muted" style="margin-top:6px;">Your pending account: <strong class="cc-diff-neg">${cfg.money(owe)}</strong> owed for shortages. <a href="#" onclick="Closing.showMyAccount();return false;">See why</a></div>`
+      ? `<div class="cc-muted" style="margin-top:6px;">Your pending account: <strong class="cc-diff-neg">${cfg.money(owe)}</strong> owed for shortages. <a href="#" class="cc-link" onclick="Closing.showMyAccount();return false;">See why</a></div>`
       : '';
     if (!shiftOpen()) {
       const k = today.carry;
       if (!k) { el.innerHTML = account ? `<div class="cc-box">${account}</div>` : ''; return; }
       // Only admins get `carry`: the opener counts blind.
       const rows = (k.collections || []).map((x) => `<tr><td>${esc(time(x.created_at))}</td><td>${esc(x.user_name || '-')}${x.note ? ` &middot; <span class="cc-muted">${esc(x.note)}</span>` : ''}</td>
-        <td class="num">${cfg.money(x.amount)}</td><td class="num"><button class="cc-btn cc-danger" style="padding:2px 8px;" onclick="Closing.voidCollection(${Number(x.id)}, this)">Remove</button></td></tr>`).join('');
+        <td class="num">${cfg.money(x.amount)}</td><td class="num"><button class="cc-btn cc-danger cc-btn-sm" onclick="Closing.voidCollection(${Number(x.id)}, this)">Remove</button></td></tr>`).join('');
       el.innerHTML = `<div class="cc-box cc-step"><h4>&#128176; Cash in the drawer since the last close</h4>
         <div>Closed at ${esc(time(k.closed_at))} by ${esc(k.closed_by || '-')} with <strong>${cfg.money(k.close_total)}</strong> counted.
           Collected: <strong>${cfg.money(k.collected)}</strong>. Left in the drawer: <strong>${cfg.money(k.carried)}</strong> &mdash; the next opening has to count exactly this.</div>
@@ -721,12 +755,14 @@ window.Closing = (() => {
   // Ask for an admin's username and password; resolves with them, or null if
   // cancelled. Also used outside the Cash pages (a refund on the Bills pages),
   // where Closing.init() never ran — so it needs nothing from cfg.
+  // The username box turns off auto-capitalise: a phone keyboard would
+  // otherwise type "Admin" for "admin" and the login would be refused.
   function askAdmin(title, explain) {
     injectStyles();
     return new Promise((resolve) => {
       const ov = dialog(`<h4 style="margin:0 0 6px;font-weight:700;">${esc(title)}</h4>
         <div class="cc-muted">${esc(explain)}</div>
-        <label for="cc-adm-user">Admin username</label><input class="cc-text" id="cc-adm-user" autocomplete="off">
+        <label for="cc-adm-user">Admin username</label><input class="cc-text" id="cc-adm-user" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
         <label for="cc-adm-pass">Admin password</label><input class="cc-text" id="cc-adm-pass" type="password" autocomplete="off">
         <div class="cc-muted" id="cc-adm-err" style="color:#dc2626;display:none;margin-top:6px;"></div>
         <div class="cc-row"><button class="cc-btn cc-primary" id="cc-adm-go">Continue</button><button class="cc-btn" id="cc-adm-cancel">Cancel</button></div>`);
@@ -776,10 +812,10 @@ window.Closing = (() => {
       return `<tr><td>${esc(l.name)} <span class="cc-muted">${esc(l.unit || '')}</span></td>
         <td class="num">${qty(l.system_qty)}</td><td class="num">${qty(l.counted_qty)}</td>
         <td class="num ${d < 0 ? 'cc-diff-neg' : 'cc-diff-pos'}">${d > 0 ? '+' : ''}${qty(d)}</td>
-        <td class="num"><input class="cc-input" type="number" min="0" step="any" data-line="${Number(l.id)}" data-orig="${esc(String(l.counted_qty))}" value="${esc(String(l.counted_qty))}"></td></tr>`;
+        <td class="num"><input class="cc-input" type="number" min="0" step="any" inputmode="decimal" data-line="${Number(l.id)}" data-orig="${esc(String(l.counted_qty))}" value="${esc(String(l.counted_qty))}"></td></tr>`;
     }).join('');
     el.innerHTML = `<div class="cc-muted">Counted by ${esc(sync.user_name || '-')} at ${esc(time(sync.created_at))} &middot; ${(sync.lines || []).length} item(s), ${off.length} did not match.</div>
-      <table class="cc-table"><thead><tr><th>Item</th><th class="num">System</th><th class="num">Counted</th><th class="num">Diff</th><th class="num">Approve as</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="cc-scroll"><table class="cc-table"><thead><tr><th>Item</th><th class="num">System</th><th class="num">Counted</th><th class="num">Diff</th><th class="num">Approve as</th></tr></thead><tbody>${rows}</tbody></table></div>
       ${Number(sync.shortage_value) > 0 || (sync.unpriced_short_lines || []).length
         ? chargeHtml(Number(sync.shortage_value) || 0, sync.charge_to && sync.charge_to.name, true,
             `(products at selling price, store-room items at cost${(sync.unpriced_short_lines || []).length ? `; no price set for ${esc(sync.unpriced_short_lines.join(', '))} &mdash; set the amount` : ''}). Correcting a figure works it out again unless you change the amount.`)

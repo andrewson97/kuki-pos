@@ -830,13 +830,19 @@ pos.get("/bills/:id/receipt", async (c) => {
   }
   const receiptText = buildReceiptText(receiptData) + settlement;
   const kitchenText = buildKitchenTicket(receiptData);
-  queuePrint(receiptText).then((r) => {
-    if (!r.success) console.error(`[print] reprint bill #${bill.id} token #${bill.token_number}: ${r.error}`);
-  }).catch((err: any) => {
-    console.error(`[print] reprint bill #${bill.id} token #${bill.token_number}: ${err?.message || err}`);
-  });
+  // ?print=0: the caller only wants the text. "Print kitchen copy" asks for the
+  // kitchen ticket through this same endpoint, and without the flag every tap
+  // also reprinted the CUSTOMER receipt on the counter printer.
+  const queued = c.req.query("print") !== "0";
+  if (queued) {
+    queuePrint(receiptText).then((r) => {
+      if (!r.success) console.error(`[print] reprint bill #${bill.id} token #${bill.token_number}: ${r.error}`);
+    }).catch((err: any) => {
+      console.error(`[print] reprint bill #${bill.id} token #${bill.token_number}: ${err?.message || err}`);
+    });
+  }
 
-  return c.json({ text: receiptText, kitchen_text: kitchenText, print_queued: true });
+  return c.json({ text: receiptText, kitchen_text: kitchenText, print_queued: queued });
 });
 
 // --- Cart claims ("which till still intends to sell this?") ------------------

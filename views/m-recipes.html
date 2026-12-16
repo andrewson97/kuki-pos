@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#e83e8c">
+  <title>KUKI · Recipes</title>
+  <link rel="icon" href="/public/img/kuki_logo.png">
+  <link rel="stylesheet" href="/public/css/mobile.css">
+  <style>
+    .hint { color: var(--ink-soft); font-size: 0.76rem; }
+    .info-bar { background: white; padding: 6px 14px 10px; font-size: 0.76rem; color: var(--ink-soft); border-bottom: 1px solid var(--line); }
+    .prod-row { display: flex; align-items: center; gap: 12px; min-height: 52px; cursor: pointer; }
+    /* The product whose recipe was opened last stays marked, as on the desktop list. */
+    .prod-row.selected { background: #fdf2f8; box-shadow: inset 4px 0 0 var(--pink); }
+    .prod-row.selected .list-title { font-weight: 700; }
+    .ing-row { padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .ing-row .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+    .row .grow { flex: 1; min-width: 0; }
+    .mini { min-height: 44px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 8px; background: white; min-width: 0; }
+    .mini-num { width: 96px; flex: none; }
+    .unit { color: var(--ink-soft); font-size: 0.85rem; }
+    .icon-btn { min-width: 44px; min-height: 44px; padding: 0; width: auto; flex: none; }
+    .add-btn { min-height: 44px; width: auto; padding: 8px 16px; flex: none; }
+    .add-box { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+    .section-title { font-size: 0.78rem; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.06em; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <a href="/m" class="back">‹</a>
+    <h1>Recipes</h1>
+    <a href="/recipes?desktop=1" class="right">Desktop</a>
+  </div>
+  <div class="filters"><input type="text" id="r-search" placeholder="Search products…"></div>
+  <div class="info-bar" id="r-info">Tap a product to view or edit its recipe (bill of materials).</div>
+  <div id="r-list"><div class="empty">Loading…</div></div>
+
+  <!-- Recipe / bill of materials for one product. -->
+  <div class="sheet" id="r-sheet" onclick="if(event.target===this)closeSheet('r-sheet')">
+    <div class="sheet-inner">
+      <div class="sheet-handle"></div>
+      <h3 id="r-title">Recipe</h3>
+      <div class="stat-grid" style="margin-top:0;">
+        <div class="stat-tile" style="border:1px solid var(--line);"><div class="label">Cost</div><div class="val" id="r-cost">-</div></div>
+        <div class="stat-tile" style="border:1px solid var(--line);"><div class="label">Margin</div><div class="val" id="r-margin">-</div></div>
+      </div>
+      <div class="hint" style="margin-top:6px;" id="r-price-note"></div>
+      <div class="section-title" style="margin-top:14px;">Ingredients</div>
+      <div id="r-items"><div class="empty">Loading…</div></div>
+      <div id="r-edit">
+        <div class="add-box">
+          <div class="section-title">Add ingredient</div>
+          <div class="row"><select id="r-add-item" class="mini grow"></select></div>
+          <div class="row">
+            <span class="hint grow">Quantity</span>
+            <input type="number" id="r-add-qty" class="mini mini-num" placeholder="Qty" step="any" min="0" inputmode="decimal">
+            <button class="btn btn-outline add-btn" onclick="addIngredient()">Add</button>
+          </div>
+        </div>
+        <div class="btn-row" style="margin-top:14px;">
+          <button class="btn btn-outline" onclick="closeSheet('r-sheet')">Close</button>
+          <button class="btn btn-primary" id="r-save" onclick="saveRecipe(this)">Save Recipe</button>
+        </div>
+      </div>
+      <div id="r-readonly" style="display:none;">
+        <div class="hint" style="margin-top:12px;">View only — an admin is needed to change a recipe.</div>
+        <button class="btn btn-outline" style="margin-top:10px;" onclick="closeSheet('r-sheet')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/public/js/mobile.js"></script>
+  <script>
+    let products = [], stockItems = [], selectedProduct = null, recipeIngredients = [];
+    let openToken = 0;  // ignores a slow recipe load once another product was tapped
+
+    const isAdmin = () => !!currentUser && currentUser.role === 'admin';
+
+    async function load() {
+      await bootMobile();
+      // Anyone can read a recipe; saving one is adminOnly on the server, so a
+      // cashier gets the recipe without the controls that could only fail.
+      if (!isAdmin()) $('r-info').textContent = 'Tap a product to view its recipe. View only — admin needed to edit.';
+      try {
+        [products, stockItems] = await Promise.all([api('/api/products'), api('/api/stock/items')]);
+      } catch (err) {
+        $('r-list').innerHTML = `<div class="empty">Could not load products: ${escapeHtml((err && err.message) || 'unknown error')}</div>`;
+        return;
+      }
+      $('r-add-item').innerHTML = '<option value="">Select ingredient...</option>' +
+        stockItems.map(s => `<option value="${s.id}">${escapeHtml(s.name)} (${escapeHtml(s.unit)})</option>`).join('');
+      $('r-search').addEventListener('input', renderProductList);
+      renderProductList();
+    }
+
+    function renderProductList() {
+      const search = $('r-search').value.toLowerCase().trim();
+      const filtered = products.filter(p => !search || p.name.toLowerCase().includes(search));
+      if (!filtered.length) {
+        $('r-list').innerHTML = `<div class="empty">${products.length ? 'No products match this search.' : 'No products found'}</div>`;
+        return;
+      }
+      $('r-list').innerHTML = filtered.map(p => `
+        <div class="list-item prod-row${selectedProduct && selectedProduct.id === p.id ? ' selected' : ''}" onclick="selectProduct(${p.id})">
+          <div style="flex:1;min-width:0;">
+            <div class="list-title">${escapeHtml(p.name)}${p.is_active ? '' : ' <span class="badge muted">inactive</span>'}</div>
+            <div class="list-meta">${escapeHtml(p.category || '-')}</div>
+          </div>
+          <div class="list-amount">${fmt(p.selling_price)}</div>
+          <span style="color:var(--ink-soft);">›</span>
+        </div>`).join('');
+    }
+
+    async function selectProduct(id) {
+      const token = ++openToken;
+      selectedProduct = products.find(p => p.id === id);
+      if (!selectedProduct) return;
+      $('r-title').textContent = `Recipe: ${selectedProduct.name}`;
+      $('r-edit').style.display = isAdmin() ? 'block' : 'none';
+      $('r-readonly').style.display = isAdmin() ? 'none' : 'block';
+      $('r-cost').textContent = '-';
+      $('r-margin').textContent = '-';
+      $('r-price-note').textContent = '';
+      $('r-items').innerHTML = '<div class="empty">Loading…</div>';
+      $('r-add-item').value = '';
+      $('r-add-qty').value = '';
+      recipeIngredients = [];
+      openSheet('r-sheet');
+      renderProductList();
+
+      let data;
+      try {
+        data = await api(`/api/recipes/${id}`);
+      } catch (err) {
+        if (token !== openToken) return;
+        $('r-items').innerHTML = `<div class="empty">Could not load the recipe: ${escapeHtml((err && err.message) || 'unknown error')}</div>`;
+        return;
+      }
+      if (token !== openToken) return;
+      recipeIngredients = data.items.map(i => ({
+        stock_item_id: i.stock_item_id,
+        name: i.stock_item_name,
+        unit: i.unit,
+        quantity_needed: i.quantity_needed,
+        cost_per_unit: i.cost_per_unit,
+      }));
+      renderRecipeItems(data.total_cost);
+    }
+
+    // The same sum the server's getProductCost() makes (quantity × cost per
+    // unit over every ingredient), so the figure shown while editing matches
+    // what Save will return.
+    function localCost() {
+      return recipeIngredients.reduce((s, i) => s + (Number(i.quantity_needed) || 0) * i.cost_per_unit, 0);
+    }
+
+    // Margin is against the full selling price, as on the desktop page.
+    function renderTotals(totalCost) {
+      $('r-cost').textContent = fmt(totalCost || 0);
+      const el = $('r-margin');
+      if (selectedProduct) {
+        const margin = selectedProduct.selling_price - (totalCost || 0);
+        el.textContent = fmt(margin);
+        el.className = 'val ' + (margin >= 0 ? 'green' : 'red');
+        $('r-price-note').textContent = `Selling price ${fmt(selectedProduct.selling_price)}`;
+      } else {
+        el.textContent = '-';
+        el.className = 'val';
+      }
+    }
+
+    function renderRecipeItems(totalCost) {
+      renderTotals(totalCost);
+      const admin = isAdmin();
+      if (!recipeIngredients.length) {
+        $('r-items').innerHTML = '<div class="empty">No ingredients added yet</div>';
+        return;
+      }
+      $('r-items').innerHTML = recipeIngredients.map((i, idx) => `
+        <div class="ing-row">
+          <div class="top">
+            <span class="list-title">${escapeHtml(i.name)}</span>
+            <span class="list-amount" id="r-line-${idx}">${fmt(i.quantity_needed * i.cost_per_unit)}</span>
+          </div>
+          ${admin ? `<div class="row">
+            <input type="number" class="mini mini-num" value="${i.quantity_needed}" step="any" min="0" inputmode="decimal"
+              oninput="onQtyInput(${idx}, this.value)">
+            <span class="unit grow">${escapeHtml(i.unit)}</span>
+            <button class="btn btn-danger icon-btn" onclick="removeIngredient(${idx})" aria-label="Remove">×</button>
+          </div>` : `<div class="list-meta">${i.quantity_needed} ${escapeHtml(i.unit)}</div>`}
+        </div>`).join('');
+    }
+
+    // Updates the line and the totals in place: re-rendering the list would
+    // pull the keyboard down mid-typing.
+    function onQtyInput(idx, value) {
+      const i = recipeIngredients[idx];
+      if (!i) return;
+      i.quantity_needed = parseFloat(value);
+      const line = $('r-line-' + idx);
+      if (line) line.textContent = fmt((Number(i.quantity_needed) || 0) * i.cost_per_unit);
+      renderTotals(localCost());
+    }
+
+    function addIngredient() {
+      const itemId = parseInt($('r-add-item').value);
+      const qty = parseFloat($('r-add-qty').value);
+      if (!itemId || !qty) { toast('Select ingredient and enter quantity', 'error'); return; }
+
+      const item = stockItems.find(s => s.id === itemId);
+      if (!item) return;
+      if (recipeIngredients.find(r => r.stock_item_id === itemId)) {
+        toast('Ingredient already in recipe', 'error');
+        return;
+      }
+
+      recipeIngredients.push({
+        stock_item_id: item.id, name: item.name, unit: item.unit,
+        quantity_needed: qty, cost_per_unit: item.cost_per_unit,
+      });
+      renderRecipeItems(localCost());
+      $('r-add-item').value = '';
+      $('r-add-qty').value = '';
+    }
+
+    function removeIngredient(idx) {
+      recipeIngredients.splice(idx, 1);
+      renderRecipeItems(localCost());
+    }
+
+    async function saveRecipe(btn) {
+      if (!selectedProduct) return;
+      // recipes.quantity_needed is NOT NULL: a cleared box would go out as JSON
+      // null and fail the whole save with a bare server error. Name the line.
+      const bad = recipeIngredients.find(i => !Number.isFinite(i.quantity_needed) || i.quantity_needed <= 0);
+      if (bad) { toast(`Enter a quantity for ${bad.name}`, 'error'); return; }
+      const product = selectedProduct;
+      await withBusy(btn, async () => {
+        const result = await api(`/api/recipes/${product.id}`, {
+          method: 'POST',
+          body: { ingredients: recipeIngredients.map(i => ({ stock_item_id: i.stock_item_id, quantity_needed: i.quantity_needed })) },
+        });
+        toast('Recipe saved!');
+        if (selectedProduct && selectedProduct.id === product.id) renderRecipeItems(result.total_cost);
+      }, 'Saving…');
+    }
+
+    load();
+  </script>
+</body>
+</html>

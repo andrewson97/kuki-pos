@@ -86,14 +86,52 @@
     /* The "approved?" question sits above the cart sheet it is asked from. */
     #pay-confirm-sheet { z-index: 120; }
     .disc-row { display: flex; align-items: center; gap: 4px; }
-    .disc-row input { text-align: right; padding: 4px 8px; border: 1.5px solid var(--line); border-radius: 6px; }
+    .disc-row input { text-align: right; padding: 4px 8px; min-height: 40px; border: 1.5px solid var(--line); border-radius: 6px; }
+
+    /* Touch targets. Everything a thumb has to hit on this page is at least
+       44px tall: a mis-tap at the till is a wrong line on a customer's bill. */
+    .btn-sm { min-height: 44px; }
+    .pill { min-height: 40px; }
+    .cart-item .qbtn { width: 44px; height: 44px; }
+    .cart-item .ci-rm, .po-rm { min-width: 44px; min-height: 44px; }
+    /* All products, no search: grouped under a heading per category, as on the
+       counter till. The heading spans the whole grid row. */
+    .cat-section-title { grid-column: 1 / -1; margin: 6px 4px -2px; font-size: 0.78rem; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.08em; }
+    .cat-section-title small { font-weight: 600; opacity: 0.8; }
+    /* Cart line: name and line total on top, unit price and the qty controls
+       under it, so 44px buttons still fit a 360px screen. */
+    .cart-item { flex-wrap: wrap; }
+    .cart-item .ci-top { display: flex; justify-content: space-between; gap: 8px; width: 100%; align-items: baseline; }
+    .cart-item .ci-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; }
+    .cart-head { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; }
+    .cart-head h3 { margin: 0; flex: 1; min-width: 0; }
+    .cart-head .cart-actions { display: flex; gap: 6px; }
+    .cart-head .cart-actions button { width: auto; flex: 0 0 auto; padding: 0 14px; }
+    #cust-dropdown > div { min-height: 44px; display: flex; align-items: center; }
+    .cust-picked { display: none; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding: 4px 4px 4px 12px; background: var(--green-soft); border-radius: 10px; color: var(--green); font-size: 0.9rem; font-weight: 600; }
+    .cust-picked button { width: 44px; height: 44px; flex: 0 0 auto; border: none; background: transparent; color: var(--ink-soft); font-size: 1.3rem; }
+    /* The bill as printed, under the token on the receipt sheet. */
+    .receipt-preview { font-family: Consolas, 'Courier New', monospace; font-size: 0.75rem; line-height: 1.25; white-space: pre-wrap; background: #f9fafb; border: 1px solid var(--line); border-radius: 10px; padding: 10px; max-height: 38vh; overflow-y: auto; margin: 0 0 12px; }
+    /* A parked bill: its lines, whose it is and two real buttons. */
+    .held-card { background: white; border: 2px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+    .held-card.mine { border-color: var(--blue); }
+    .held-card ul { margin: 6px 0; padding-left: 18px; font-size: 0.85rem; line-height: 1.5; }
+    .held-card .btn-row { margin-top: 8px; }
+    .held-card .btn-row .held-del { flex: 0 0 auto; width: auto; padding: 0 16px; }
+    /* Why a stock row's button is dead, said in words instead of a tooltip a
+       phone cannot show. */
+    .us-why { font-size: 0.72rem; color: var(--ink-soft); text-align: right; margin-top: 2px; }
   </style>
 </head>
 <body>
   <div class="topbar">
     <a href="/m" class="back">‹</a>
     <h1 id="title-bar">POS · <span id="token-badge">#---</span></h1>
-    <button class="right" id="held-btn" onclick="openHeld()" style="background:rgba(255,255,255,0.18);border:none;color:white;padding:4px 12px;border-radius:999px;font-size:0.85rem;display:none;">⏸ <span id="held-count">0</span></button>
+    <!-- Always there, as the counter till's Held button is: parked bills are
+         shared by every till, so with none showing here the cashier still has
+         to be able to open the list and re-read it. The count shows only when
+         there is something parked. -->
+    <button class="right" id="held-btn" onclick="openHeld()" style="background:rgba(255,255,255,0.18);border:none;color:white;padding:0 14px;min-height:36px;border-radius:999px;font-size:0.85rem;">⏸ Held<span id="held-count" style="display:none;margin-left:6px;background:white;color:var(--pink);border-radius:999px;padding:0 7px;font-weight:700;">0</span></button>
     <a href="/pos?desktop=1" class="right" style="margin-left:8px;">Desktop</a>
   </div>
 
@@ -119,6 +157,9 @@
     <button class="btn btn-outline btn-sm po-btn" id="open-preorder" onclick="openPreorder()">&#128197; Pre-order &mdash; collect later</button>
     <a class="badge warning po-due" id="preorder-due" href="/m/preorders" style="display:none;"></a>
   </div>
+  <!-- What the counter till puts in the badge's tooltip, written out: a phone
+       has no hover. -->
+  <a id="preorder-due-detail" href="/m/preorders" style="display:none;background:white;padding:0 12px 8px;font-size:0.74rem;color:var(--ink-soft);border-bottom:1px solid var(--line);"></a>
 
   <div class="product-grid" id="product-grid"></div>
 
@@ -141,6 +182,7 @@
         <input type="text" id="us-search" placeholder="Filter by name&hellip;" oninput="renderUseStock()" style="flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;">
         <button class="btn btn-outline btn-sm" id="us-refresh" style="width:auto;flex:0 0 auto;" onclick="loadUseStock(this)">Refresh</button>
       </div>
+      <div id="us-count" style="background:white;padding:0 14px 6px;font-size:0.74rem;color:var(--ink-soft);border-bottom:1px solid var(--line);"></div>
       <div id="us-list" style="max-height:46vh;overflow-y:auto;"><div class="empty">Loading&hellip;</div></div>
     </div>
   </div>
@@ -156,12 +198,16 @@
   <div class="sheet" id="cart-sheet" onclick="if(event.target===this)closeSheet('cart-sheet')">
     <div class="sheet-inner">
       <div class="sheet-handle"></div>
-      <h3>Cart<span class="sync-offline" title="The server could not be reached to hold stock for this cart. The cart is kept and the till keeps retrying.">offline &mdash; retrying</span>
+      <div class="cart-head">
+        <h3>Cart<span class="sync-offline">offline &mdash; retrying</span></h3>
         <span class="cart-actions">
-        <button class="btn-sm" style="float:right;background:none;border:none;color:var(--red);font-weight:600;" onclick="clearCartClicked()">Clear</button>
-        <button class="btn-sm" style="float:right;background:none;border:none;color:var(--blue);font-weight:600;margin-right:10px;" onclick="parkCurrent(this)">⏸ Park</button>
+          <button class="btn btn-outline btn-sm" style="color:var(--blue);" onclick="parkCurrent(this)">⏸ Park</button>
+          <button class="btn btn-outline btn-sm" style="color:var(--red);" onclick="clearCartClicked()">Clear</button>
         </span>
-      </h3>
+      </div>
+      <!-- The counter till says this in a tooltip on the badge; here it is a line,
+           shown only while a hold sync is failing on the network. -->
+      <div class="sync-offline" style="border-radius:8px;padding:6px 10px;margin:0 0 8px;font-weight:500;font-size:0.78rem;">The server could not be reached to hold stock for this cart. The cart is kept and the till keeps retrying.</div>
       <div id="cart-items"></div>
       <div style="margin-top:14px;">
         <div class="sum-row"><span>Subtotal</span><span id="s-subtotal">-</span></div>
@@ -175,7 +221,7 @@
           </span>
         </div>
         <div id="s-discount-hint" style="display:none;color:var(--red);font-size:0.8rem;text-align:right;">The discount is more than the subtotal &mdash; reduce it to take payment.</div>
-        <div class="sum-row" id="s-tax-row" style="display:none;"><span>Tax</span><span id="s-tax">-</span></div>
+        <div class="sum-row" id="s-tax-row"><span>Tax (<span id="tax-rate-display">0</span>%)</span><span id="s-tax">-</span></div>
         <div class="sum-row total"><span>TOTAL</span><span id="s-total">-</span></div>
       </div>
 
@@ -197,7 +243,7 @@
           <button type="button" class="btn btn-outline cust-new" id="cust-new-btn" onclick="openNewCust()">+ New</button>
         </div>
         <div id="cust-dropdown" style="display:none;background:white;border:1px solid var(--line);border-radius:8px;max-height:180px;overflow-y:auto;margin-top:4px;"></div>
-        <div id="cust-selected" style="display:none;margin-top:6px;color:var(--green);font-size:0.85rem;font-weight:600;"></div>
+        <div id="cust-selected" class="cust-picked"><span id="cust-selected-name"></span><button type="button" onclick="clearCust()" aria-label="Clear customer">&times;</button></div>
         <input type="hidden" id="cust-id">
       </div>
 
@@ -295,6 +341,9 @@
       <div id="rec-replay-note" style="display:none;background:#fef3c7;border:1px solid #f59e0b;border-radius:10px;padding:10px 12px;font-size:0.85rem;line-height:1.45;margin:4px 0 10px;"></div>
       <div style="text-align:center;margin:10px 0;"><span class="badge success" style="font-size:0.95rem;padding:6px 14px;" id="rec-token">Token #001</span></div>
       <div style="text-align:center;font-size:1.6rem;font-weight:700;margin-bottom:10px;" id="rec-total"></div>
+      <!-- The bill exactly as the server printed it, so the cashier can read it
+           back to the customer without the printer. -->
+      <pre class="receipt-preview" id="rec-text"></pre>
       <div class="btn-row">
         <button class="btn btn-outline" onclick="printSlip('kitchen')">Kitchen copy</button>
         <button class="btn btn-primary" onclick="printSlip('customer')">Customer copy</button>
@@ -382,6 +431,8 @@
     let activeCat = '';
     let taxRate = 0;
     let shiftBlocked = false;
+    // Plain-text reason the shift blocks payment, said by every refusal.
+    let shiftBlockReason = '';
     let lastReceiptText = '';
     let lastKitchenText = '';
     let lastProformaText = '';
@@ -441,6 +492,7 @@
       recalc();
       await bootMobile();
       taxRate = parseFloat(appSettings.tax_rate || '0');
+      $('tax-rate-display').textContent = taxRate;
       // Before the saved cart is read back, which may put its own choice over this.
       setOrderType(defaultOrderType(), { silent: true });
       // ...and again now that the shop's currency symbol is known.
@@ -463,6 +515,8 @@
       $('prod-search').addEventListener('input', renderProducts);
       $('cust-search').addEventListener('input', custSearch);
       $('cust-search').addEventListener('blur', () => setTimeout(() => $('cust-dropdown').style.display = 'none', 200));
+      // Back in the box with something still typed: show the matches again.
+      $('cust-search').addEventListener('focus', () => { if ($('cust-search').value.trim()) custSearch(); });
       // (The discount boxes call onDiscountAmountInput()/onDiscountPctInput()
       // from their own oninput, which recalc()s.)
       checkShift();
@@ -518,7 +572,12 @@
       // without even asking the server. There is then no "the shop is trading"
       // signal to key off, and the keepalive below deliberately stays off --
       // see syncShiftKeepalive().
-      if ((appSettings.enforce_cash_shift ?? '1') !== '1') { shiftDrawerOpen = false; syncShiftKeepalive(); return; }
+      if ((appSettings.enforce_cash_shift ?? '1') !== '1') {
+        shiftDrawerOpen = false; shiftBlocked = false; shiftBlockReason = '';
+        $('shift-banner').innerHTML = '';
+        syncShiftKeepalive(); refreshPayButtons();
+        return;
+      }
       try {
         const data = await api('/api/cash/today');
         if (data.shift_from_prior_day) {
@@ -526,10 +585,14 @@
           // being sold here and the machine is free to sleep.
           shiftDrawerOpen = false;
           shiftBlocked = true;
+          shiftBlockReason = `A shift from ${data.open.count_date} is still open. Close it before taking new sales today.`;
           $('shift-banner').innerHTML = `<div class="shift-blocked">⚠️ Shift from ${formatDate(data.open.count_date)} still open. <a href="/m/cash" style="color:#991b1b;text-decoration:underline;">Close it</a> first.</div>`;
         } else if (!data.shift_open) {
           shiftDrawerOpen = false;
           shiftBlocked = true;
+          shiftBlockReason = data.open
+            ? 'Cash shift is closed. Open a new shift to continue billing.'
+            : 'Cash drawer not opened today. Open the drawer before taking sales.';
           $('shift-banner').innerHTML = `<div class="shift-blocked">${data.open ? 'Cash shift is closed.' : 'Cash drawer not opened today.'} <a href="/m/cash" style="color:#991b1b;text-decoration:underline;">${data.open ? 'Open a new shift' : 'Open the drawer'}</a>.</div>`;
         } else {
           // The counter till can open or close the drawer while this phone
@@ -537,10 +600,17 @@
           // block as well as set it -- the keepalive re-runs it on a timer.
           shiftDrawerOpen = true;
           shiftBlocked = false;
+          shiftBlockReason = '';
           $('shift-banner').innerHTML = '';
         }
         readCashHold(data);
       } catch {
+        // Network error: let the server enforce the shift (as the counter till
+        // does), rather than block selling on a read that never arrived.
+        shiftBlocked = false;
+        // Nor leave an earlier red banner saying payment is blocked while the
+        // pay buttons are live: the two would contradict each other.
+        $('shift-banner').innerHTML = '';
         // shiftDrawerOpen is left exactly as it was: one failed read is no
         // evidence the drawer closed, and a beat that keeps trying is both
         // harmless and self-healing.
@@ -655,7 +725,7 @@
         return true;
       });
       if (!filtered.length) { $('product-grid').innerHTML = '<div class="empty" style="grid-column:1/-1;">No products</div>'; return; }
-      $('product-grid').innerHTML = filtered.map(p => {
+      const card = (p) => {
         const eff = p.discount_price || p.selling_price;
         const priceHtml = p.discount_price
           ? `<div class="price"><s>${fmt(p.selling_price)}</s>${fmt(eff)}</div>`
@@ -681,13 +751,27 @@
           ? `<div style="font-size:0.66rem;font-weight:700;color:#2563eb;">Open ${escapeHtml(portionLimit(p).ingredient_name || 'ingredient')}</div>`
           : `<div style="font-size:0.66rem;font-weight:700;color:#2563eb;">${p.portion.servings_left} left in opened</div>`);
         return `<div class="prod-card" onclick="addToCart(${p.id})" style="position:relative;${portionOut ? 'opacity:0.5;' : ''}">${badge}<div class="name">${escapeHtml(p.name)}</div>${priceHtml}${portionLine}</div>`;
-      }).join('');
+      };
+      // Viewing All with no search: grouped under category headings in the
+      // admin's order, as on the counter till. A chosen category or a search
+      // is already narrow, so that stays one flat grid.
+      if (activeCat || q) {
+        $('product-grid').innerHTML = filtered.map(card).join('');
+        return;
+      }
+      const groups = {};
+      filtered.forEach(p => { (groups[p.category] = groups[p.category] || []).push(p); });
+      $('product-grid').innerHTML = sortCategoriesPOS(Object.keys(groups)).map(cat =>
+        `<div class="cat-section-title">${escapeHtml(cat)} <small>(${groups[cat].length})</small></div>${groups[cat].map(card).join('')}`
+      ).join('');
     }
 
     function addToCart(id) {
       if (refuseIfLocked()) return;
       const p = products.find(x => x.id === id);
       if (!p) return;
+      // A sale is starting, so an unfinished pre-order is over.
+      poExpireDetour();
       // The opened ingredient cannot cover another (counting everything else
       // in this cart from the same box): offer to open one instead of adding a
       // line the hold sync would refuse.
@@ -779,7 +863,6 @@
       $('s-savings').textContent = '-' + fmt(t.savings);
       $('s-savings-row').style.display = t.savings > 0 ? 'flex' : 'none';
       $('s-tax').textContent = fmt(t.tax);
-      $('s-tax-row').style.display = taxRate > 0 ? 'flex' : 'none';
       $('s-total').textContent = fmt(t.total);
       $('s-discount-hint').style.display = t.discountTooBig ? 'block' : 'none';
 
@@ -811,17 +894,19 @@
       $('cart-items').innerHTML = cart.map((i, idx) => {
         const hasDisc = i.original_price && i.original_price > i.unit_price;
         return `<div class="cart-item">
-          <div class="ci-name">
-            <div class="ci-title">${escapeHtml(i.product_name)}</div>
+          <div class="ci-top">
+            <div class="ci-title ci-name">${escapeHtml(i.product_name)}</div>
+            <div class="ci-total">${fmt(i.quantity * i.unit_price)}</div>
+          </div>
+          <div class="ci-bottom">
             <div class="ci-each">${hasDisc ? `<s>${fmt(i.original_price)}</s> <span style="color:var(--red);">${fmt(i.unit_price)}</span>` : fmt(i.unit_price)} each</div>
+            <div class="ci-qty">
+              <button class="qbtn" onclick="qty(${idx}, -1)" aria-label="One fewer">−</button>
+              <span class="qn">${i.quantity}</span>
+              <button class="qbtn" onclick="qty(${idx}, 1)" aria-label="One more">+</button>
+              <button class="ci-rm" onclick="rm(${idx})" aria-label="Remove line">×</button>
+            </div>
           </div>
-          <div class="ci-qty">
-            <button class="qbtn" onclick="qty(${idx}, -1)">−</button>
-            <span class="qn">${i.quantity}</span>
-            <button class="qbtn" onclick="qty(${idx}, 1)">+</button>
-          </div>
-          <div class="ci-total">${fmt(i.quantity * i.unit_price)}</div>
-          <button class="ci-rm" onclick="rm(${idx})">×</button>
         </div>`;
       }).join('');
     }
@@ -854,6 +939,9 @@
     // This cart is abandoned, so the stock goes back on the shelf and the next
     // customer starts on a fresh id. Also savePreorder()'s release path.
     function clearCart() {
+      // Clear ends an unfinished pre-order too (silently: the cashier just chose
+      // to throw things away).
+      poExpireDetour(true);
       const abandoned = getCartId();
       const hadHolds = holdsOnServer || cart.length > 0;
       resetCartState();
@@ -1000,7 +1088,8 @@
 
     function setSyncOffline(on) {
       syncOffline = !!on;
-      document.querySelectorAll('.sync-offline').forEach(el => { el.style.display = syncOffline ? 'inline-block' : 'none'; });
+      // The badges sit inline; the explanation line in the cart sheet is a block.
+      document.querySelectorAll('.sync-offline').forEach(el => { el.style.display = syncOffline ? (el.tagName === 'DIV' ? 'block' : 'inline-block') : 'none'; });
     }
 
     function stopSyncRetry() {
@@ -1276,10 +1365,10 @@
     }
 
     function renderHeldBadge() {
-      const btn = $('held-btn');
-      if (!btn) return;
-      $('held-count').textContent = parkedBills.length;
-      btn.style.display = parkedBills.length > 0 ? 'inline-block' : 'none';
+      const badge = $('held-count');
+      if (!badge) return;
+      badge.textContent = parkedBills.length;
+      badge.style.display = parkedBills.length > 0 ? 'inline-block' : 'none';
     }
 
     // This bill is no longer parked: resumed, discarded, or found gone.
@@ -1370,7 +1459,11 @@
         const id = String(h.cart_id || '');
         const items = Array.isArray(h.items) ? h.items : [];
         const total = items.reduce((s, i) => s + i.quantity * i.unit_price, 0);
-        const itemSummary = items.slice(0, 3).map(i => `${i.quantity}× ${escapeHtml(i.product_name)}`).join(', ') + (items.length > 3 ? ` +${items.length - 3} more` : '');
+        const itemCount = items.reduce((s, i) => s + i.quantity, 0);
+        // The first four lines with their amounts, as on the counter till, so the
+        // right bill is picked before it is resumed or deleted.
+        const preview = items.slice(0, 4).map(i => `<li>${i.quantity}&times; ${escapeHtml(i.product_name)} <span style="color:var(--ink-soft);">${fmt(i.quantity * i.unit_price)}</span></li>`).join('');
+        const more = items.length > 4 ? `<li style="color:var(--ink-soft);">+ ${items.length - 4} more&hellip;</li>` : '';
         // Every till's bills are in this list now, so say whose each one is: a
         // cashier has to be able to tell their own order from the counter's before
         // resuming or deleting it.
@@ -1381,13 +1474,16 @@
           ? `${h.cashier_name} · ${h.till_label}`
           : (h.till_label || h.cashier_name || ''));
         const pill = `<span style="font-size:0.68rem;font-weight:700;padding:1px 7px;border-radius:999px;color:white;background:${mine ? 'var(--green)' : 'var(--ink-soft)'};">${mine ? 'This till' : 'Other till'}</span>`;
-        return `<div class="list-item" style="display:flex;align-items:center;gap:10px;">
-          <div style="flex:1;min-width:0;" onclick="resumeHeld('${escapeHtml(id)}', this)">
-            <div class="list-head"><span class="list-title">${escapeHtml(h.label || 'Parked bill')}</span><span class="list-amount">${fmt(total)}</span></div>
-            <div class="list-meta">${itemSummary}</div>
-            <div class="list-meta">${pill} ${h.created_at ? 'Parked ' + formatTime(h.created_at) : 'Parked'}${whose ? ' · ' + whose : ''}${h.customer_label ? ' · ' + escapeHtml(h.customer_label) : ''}</div>
+        return `<div class="held-card${mine ? ' mine' : ''}">
+          <div class="list-head"><span class="list-title">${escapeHtml(h.label || 'Parked bill')}</span><span class="list-amount">${fmt(total)}</span></div>
+          <div class="list-meta">${h.created_at ? 'Parked at ' + formatTime(h.created_at) : 'Parked'}${h.customer_label ? ' · ' + escapeHtml(h.customer_label) : ''}</div>
+          <div class="list-meta" style="margin-top:4px;">${pill}${whose ? ' ' + whose : ''}</div>
+          <ul>${preview}${more}</ul>
+          <div class="list-meta">${itemCount} item${itemCount === 1 ? '' : 's'}</div>
+          <div class="btn-row">
+            <button class="btn btn-primary btn-sm" onclick="resumeHeld('${escapeHtml(id)}', this)">Resume</button>
+            <button class="btn btn-danger btn-sm held-del" onclick="discardHeld('${escapeHtml(id)}', this)">Delete</button>
           </div>
-          <button class="qbtn" style="color:var(--red);font-size:1.4rem;" onclick="discardHeld('${escapeHtml(id)}', this)">×</button>
         </div>`;
       }).join('');
     }
@@ -1399,6 +1495,11 @@
       // Confirm first, outside the busy guard.
       if (cart.length > 0) {
         if (!confirm('You have items in the current cart. Park the current one and switch?')) return;
+      }
+      // Resuming starts a sale: an unfinished pre-order must not ride along.
+      // After the confirm, so a cashier who says No keeps the pre-order.
+      poExpireDetour();
+      if (cart.length > 0) {
         // A park that failed has left this cart on screen: switching now would
         // throw away a real order, so stop here. parkCurrent() already said why.
         if (!await parkCurrent()) return;
@@ -1412,7 +1513,7 @@
           if (err && err.status === 404) return { gone: true, message: err.message };
           throw err;
         }
-      });
+      }, 'Resuming…');
       if (!res) return; // failed — withBusy toasted it; this cart is untouched
       if (res.gone) {
         forgetParked(id);
@@ -1470,7 +1571,7 @@
           if (err && err.status === 404) return { gone: true };
           throw err;
         }
-      });
+      }, 'Deleting…');
       if (!res) return; // failed — nothing was deleted and nothing released
       forgetParked(id);
       // Deleting is the one park-side action that hands the stock back, and the
@@ -1677,25 +1778,48 @@
       });
     }
 
-    function openCart() { if (!cart.length) { toast('Cart is empty'); return; } openSheet('cart-sheet'); }
+    // Opens even on an empty cart, as the counter till's cart panel is always
+    // on screen: Clear has to be reachable when rehydrateHolds() finds stock
+    // still held with nothing rung up ("tap Clear to release it"), and Held,
+    // the customer box and the order type are cart controls too.
+    function openCart() {
+      syncCartPreorderBtn();
+      openSheet('cart-sheet');
+    }
+
+    // The cart sheet's pre-order button. With the pre-order sheet already open
+    // underneath (the cart sheet was opened over it to pick a customer) it goes
+    // back to that half-typed order instead of starting another.
+    function syncCartPreorderBtn() {
+      const b = $('cart-preorder');
+      if (!b) return;
+      b.innerHTML = $('po-sheet').classList.contains('open')
+        ? '&larr; Back to the pre-order'
+        : '&#128197; Make this a pre-order (collect later)';
+    }
 
     function custSearch() {
       const q = $('cust-search').value.toLowerCase().trim();
       if (!q) { $('cust-dropdown').style.display = 'none'; return; }
-      const matches = customers.filter(c => c.name.toLowerCase().includes(q) || (c.phone || '').includes(q)).slice(0, 8);
-      if (!matches.length) { $('cust-dropdown').innerHTML = '<div style="padding:8px;color:var(--ink-soft);font-size:0.85rem;">No matches</div>'; }
+      const matches = customers.filter(c => c.name.toLowerCase().includes(q) || (c.phone || '').includes(q)).slice(0, 10);
+      if (!matches.length) { $('cust-dropdown').innerHTML = '<div style="padding:8px;color:var(--ink-soft);font-size:0.85rem;">No customers found</div>'; }
       else {
-        $('cust-dropdown').innerHTML = matches.map(c => `<div style="padding:10px;border-bottom:1px solid var(--line);" onmousedown="pickCust(${c.id}, '${c.name.replace(/'/g, "\\'")}')">${escapeHtml(c.name)}${c.phone ? ` <span style="color:var(--ink-soft);font-size:0.8rem;">(${c.phone})</span>` : ''}</div>`).join('');
+        // Picked by id from the loaded list, so a name with a quote in it cannot
+        // break the handler.
+        $('cust-dropdown').innerHTML = matches.map(c => `<div style="padding:10px;border-bottom:1px solid var(--line);" onmousedown="pickCustById(${Number(c.id)})">${escapeHtml(c.name)}${c.phone ? `&nbsp;<span style="color:var(--ink-soft);font-size:0.8rem;">(${escapeHtml(c.phone)})</span>` : ''}</div>`).join('');
       }
       $('cust-dropdown').style.display = 'block';
+    }
+    function pickCustById(id) {
+      const c = customers.find(x => Number(x.id) === Number(id));
+      if (c) pickCust(c.id, c.name);
     }
     function pickCust(id, name) {
       $('cust-id').value = id;
       $('cust-search').value = '';
       $('cust-dropdown').style.display = 'none';
-      $('cust-selected').style.display = 'block';
-      $('cust-selected').textContent = '✓ ' + name + ' (tap × to clear)';
-      $('cust-selected').onclick = clearCust;
+      $('cust-selected-name').textContent = '✓ ' + name;
+      $('cust-selected').style.display = 'flex';
       persistCart(); // not a totals change, so recalc() never sees it
       // The pre-order sheet reads this same box. When it is open underneath, the
       // cart sheet was opened only to pick a customer - so close it again and
@@ -1703,14 +1827,14 @@
       poRenderCustomer();
       if ($('po-sheet') && $('po-sheet').classList.contains('open')) closeSheet('cart-sheet');
     }
-    // The selected customer's name as the sheet shows it, minus the decoration
+    // The selected customer's name as the sheet shows it, minus the tick
     // pickCust() adds. Read by parkCurrent() and by persistCart().
     function selectedCustName() {
-      return $('cust-selected').textContent.replace(/^✓ /, '').replace(/ \(tap × to clear\)$/, '').trim();
+      return $('cust-selected-name').textContent.replace(/^✓ /, '').trim();
     }
     function clearCust() {
       $('cust-id').value = ''; $('cust-search').value = '';
-      $('cust-selected').style.display = 'none'; $('cust-selected').textContent = '';
+      $('cust-selected').style.display = 'none'; $('cust-selected-name').textContent = '';
       persistCart();
       poRenderCustomer();
     }
@@ -1730,7 +1854,7 @@
 
     async function saveNewCust(btn) {
       const name = $('nc-name').value.trim();
-      if (!name) { toast('Name required', 'error'); $('nc-name').focus(); return; }
+      if (!name) { toast('Customer name is required', 'error'); $('nc-name').focus(); return; }
       await withBusy(btn, async () => {
         const body = { name, phone: $('nc-phone').value.trim(), address: $('nc-addr').value.trim(), notes: $('nc-notes').value.trim() };
         const created = await api('/api/customers', { method: 'POST', body });
@@ -1759,9 +1883,11 @@
       $('cash-change').textContent = fmt(0);
       $('cash-warn').style.display = 'none';
       $('cash-confirm').disabled = true;
-      // quick cash presets
-      const presets = new Set([Math.ceil(total), Math.ceil(total / 100) * 100, Math.ceil(total / 500) * 500, Math.ceil(total / 1000) * 1000]);
-      $('quick-cash').innerHTML = [...presets].filter(v => v >= total).slice(0, 5).map(v => `<button class="btn btn-outline btn-sm" style="flex:0;" onclick="quickCash(${v})">${fmt(v)}</button>`).join('');
+      // Quick cash presets (round-up notes), the counter till's five: the exact
+      // rupee, the next 100, 500 and 1000, and one 1000 more for a big note.
+      const r1000 = Math.ceil(total / 1000) * 1000;
+      const presets = new Set([Math.ceil(total), Math.ceil(total / 100) * 100, Math.ceil(total / 500) * 500, r1000, r1000 + 1000]);
+      $('quick-cash').innerHTML = [...presets].filter(v => v >= total).slice(0, 5).map(v => `<button class="btn btn-outline btn-sm" style="flex:1 0 auto;width:auto;" onclick="quickCash(${v})">${fmt(v)}</button>`).join('');
       // The tender is rounded to the cent exactly like the total, so the
       // comparison and the change are the figures the server will store.
       $('cash-given').oninput = () => {
@@ -1836,7 +1962,7 @@
     let checkoutInProgress = false;
 
     function payBlockReason() {
-      if (shiftBlocked) return 'Cash shift not open';
+      if (shiftBlocked) return shiftBlockReason || 'Cash shift not open';
       if (checkoutInProgress) return 'Saving the sale… wait for it to finish.';
       if (pendingSale) return 'Checking whether the last sale went through… do not take payment again yet.';
       if (cartTotals().discountTooBig) return 'The discount is more than the subtotal — reduce it to take payment.';
@@ -1851,7 +1977,9 @@
 
     function refuseIfLocked() {
       if (!cartLocked()) return false;
-      toast(checkoutInProgress ? 'Saving the sale — the cart is locked' : 'Checking the last sale — the cart is locked', 'error');
+      toast(checkoutInProgress
+        ? 'Saving the sale — the cart is locked until the server answers.'
+        : 'Checking whether the last sale went through — the cart is locked until the till knows. Tap "Check again" if it is taking long.', 'error');
       return true;
     }
 
@@ -1949,6 +2077,8 @@
       if (!cart.length) { toast('Cart is empty'); return; }
       const blocked = payBlockReason();
       if (blocked) { toast(blocked, 'error'); return; }
+      // A sale is happening: an unfinished pre-order is over.
+      poExpireDetour();
       // The cash path passes #cash-confirm; otherwise use the tapped payment button.
       const trigger = btn || $('pay-' + method);
 
@@ -1993,7 +2123,7 @@
         } else if (!outcome.ok && isClearRefusal(outcome.err)) {
           // Refused: nothing was written; the cart (and the cash sheet) stay.
           clearPendingSale();
-          toast(outcome.err.message, 'error');
+          toast('Failed to create bill: ' + outcome.err.message, 'error');
           // Refused for the drawer (handover, holder): the Cash button state is stale.
           if (outcome.err.data && outcome.err.data.cash_blocked) checkShift();
         } else {
@@ -2071,19 +2201,21 @@
       lastKitchenText = result.kitchen_text || '';
       $('rec-token').textContent = tokenLabel;
       $('rec-total').textContent = fmt(result.total);
+      $('rec-text').textContent = result.receipt_text || '';
+      $('rec-text').style.display = result.receipt_text ? '' : 'none';
 
       // Set EVERY branch every time — the sheet is reused, so a stale notice
       // must never sit over a genuine new sale.
       const note = $('rec-replay-note');
       if (recovered) {
-        $('rec-heading').textContent = 'Already recorded';
+        $('rec-heading').textContent = 'Already recorded — no new bill';
         note.innerHTML =
           `<strong>This sale was already recorded — ${tokenLabel}.</strong><br>` +
           `The connection dropped before the till heard back, but the server had saved the sale. ` +
           `Nothing was charged twice. Print the slip if the customer needs a copy.`;
         note.style.display = '';
       } else if (replayed) {
-        $('rec-heading').textContent = 'Already recorded';
+        $('rec-heading').textContent = 'Already recorded — no new bill';
         note.innerHTML =
           `<strong>This sale was already recorded as ${tokenLabel}.</strong><br>` +
           `That request was a retry, so no new bill was created and the customer has not been ` +
@@ -2102,6 +2234,8 @@
         toast(`This sale was already recorded — ${tokenLabel}, ${fmt(result.total)}`);
       } else if (replayed) {
         toast(`Already recorded — no new bill. This sale is ${tokenLabel}, ${fmt(result.total)}.`);
+      } else {
+        toast('Bill created successfully!');
       }
       // The sale released this cart's holds inside its own transaction, so
       // there is nothing to release here — just move on to a fresh id, and
@@ -2133,10 +2267,10 @@
     // is being created. #print-proforma is not in PAY_IDS either, so checkout's
     // lock/release never fights syncProformaBtn().
     async function printProforma(btn) {
-      if (checkoutInProgress) { toast('Finishing the current sale…'); return; }
+      if (checkoutInProgress) { toast('Finishing the current sale — try again in a moment'); return; }
       // A slip for a cart whose sale may already be on the books would be a
       // second piece of paper for money already taken.
-      if (pendingSale) { toast('Still checking whether the last sale went through…'); return; }
+      if (pendingSale) { toast('Checking whether the last sale went through — try again once the till knows.'); return; }
       if (!cart.length) { toast('Cart is empty'); return; }
       if (cartTotals().discountTooBig) { toast('The discount is more than the subtotal — reduce it first', 'error'); return; }
 
@@ -2145,7 +2279,7 @@
         customer_id: $('cust-id').value ? parseInt($('cust-id').value) : null,
         discount: discountAmount(),
         tax_rate: taxRate,
-      }}), 'Printing…');
+      }}).catch(err => { throw new Error('Failed to print bill: ' + err.message); }), 'Printing…');
       // withBusy() restores `disabled = false` unconditionally — re-apply the
       // cart rule in case the cart emptied while the request was in flight.
       syncProformaBtn();
@@ -2158,14 +2292,23 @@
 
     async function printSlip(which) {
       const text = which === 'kitchen' ? lastKitchenText : which === 'proforma' ? lastProformaText : lastReceiptText;
-      if (!text) return;
-      const w = window.open('', '_blank', 'width=350,height=700');
-      const logoUrl = window.location.origin + '/public/img/kuki_logo.png';
+      if (!text) { toast(`No ${which} copy available`, 'error'); return; }
       // No logo on the proforma: its text carries the shop name itself (the
       // thermal copy has no image at all), and a logo-topped slip looks exactly
       // like a paid receipt — which this deliberately is not.
-      const logoHtml = (which === 'kitchen' || which === 'proforma') ? '' : `<img src="${logoUrl}" alt="KUKI">`;
-      w.document.write(`<html><head><style>@page{size:58mm auto;margin:0;}body{font-family:'Consolas',monospace;width:58mm;margin:0;}.slip{width:58mm;padding:0 0 2mm;text-align:center;}.slip img{max-width:45mm;max-height:22mm;display:block;margin:0 auto 2px;}pre{font-size:13px;font-weight:600;white-space:pre-wrap;text-align:left;padding:0 1mm;margin:0;}</style></head><body><div class="slip">${logoHtml}<pre>${text}</pre></div><script>window.addEventListener('load',()=>{const imgs=Array.from(document.images);Promise.all(imgs.map(i=>i.complete?null:new Promise(r=>{i.onload=i.onerror=r;}))).then(()=>{window.addEventListener('afterprint',()=>setTimeout(()=>window.close(),200));window.print();});});<\/script></body></html>`);
+      openAndPrint(text, !(which === 'kitchen' || which === 'proforma'));
+    }
+
+    // Browser print of one slip, for a phone with no thermal printer. Also the
+    // deposit slip's fallback, which prints without the logo so it cannot pass
+    // for a sales receipt.
+    function openAndPrint(text, withLogo) {
+      const w = window.open('', '_blank', 'width=350,height=700');
+      // A blocked pop-up returns null; say so rather than throw.
+      if (!w) { toast('The print window was blocked — allow pop-ups for this site and try again.', 'error'); return; }
+      const logoUrl = window.location.origin + '/public/img/kuki_logo.png';
+      const logoHtml = withLogo ? `<img src="${logoUrl}" alt="KUKI">` : '';
+      w.document.write(`<html><head><style>@page{size:58mm auto;margin:0;}body{font-family:'Consolas',monospace;width:58mm;margin:0;}.slip{width:58mm;padding:0 0 2mm;text-align:center;}.slip img{max-width:45mm;max-height:22mm;display:block;margin:0 auto 2px;}pre{font-size:13px;font-weight:600;white-space:pre-wrap;text-align:left;padding:0 1mm;margin:0;}</style></head><body><div class="slip">${logoHtml}<pre>${escapeHtml(text)}</pre></div><script>window.addEventListener('load',()=>{const imgs=Array.from(document.images);Promise.all(imgs.map(i=>i.complete?null:new Promise(r=>{i.onload=i.onerror=r;}))).then(()=>{window.addEventListener('afterprint',()=>setTimeout(()=>window.close(),200));window.print();});});<\/script></body></html>`);
       w.document.close();
     }
 
@@ -2242,6 +2385,9 @@
       if (!useStockLoaded) return;
       const q = $('us-search').value.trim().toLowerCase();
       const rows = useStockItems.filter(it => !q || String(it.name || '').toLowerCase().includes(q));
+      $('us-count').textContent = useStockItems.length
+        ? `${rows.length} of ${useStockItems.length} item${useStockItems.length === 1 ? '' : 's'}`
+        : '';
 
       if (!useStockItems.length) {
         $('us-list').innerHTML = useStockCategoriesExist
@@ -2273,6 +2419,7 @@
             <span class="list-meta">${escapeHtml(it.category_name || '-')}</span>
             ${action}
           </div>
+          ${out ? '<div class="us-why">Nothing left &mdash; restock it first</div>' : ''}
         </div>`;
       }).join('');
     }
@@ -2285,21 +2432,29 @@
         const left = (u.servings_left || []).map(s => `${s.servings} ${escapeHtml(s.product_name)}`).join(' / ');
         // How much of what was opened is left, in the item's unit (a 2 L box with 1.5 L left).
         const amount = `${escapeHtml(qtyText(u.remaining))} of ${escapeHtml(qtyText(u.size))} ${escapeHtml(it.unit || '')}`.trim();
-        return `<div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
-          <span class="badge" style="background:#2563eb;color:white;">OPENED</span>
-          <span class="list-meta" style="flex:1;">${amount} left${left ? ` (${left})` : ''} · ${escapeHtml(formatDateTime(u.opened_at))}</span>
-          ${u.untouched && currentUser && currentUser.role === 'admin'
-            ? `<button class="btn btn-outline btn-sm" style="width:auto;flex:0 0 auto;color:var(--red);" onclick="undoOpened(${Number(u.id)}, ${Number(it.id)}, this)">Undo</button>`
-            : ''}
-          <button class="btn btn-outline btn-sm" style="width:auto;flex:0 0 auto;" onclick="finishOpened(${Number(u.id)}, ${Number(it.id)}, this)">Finish</button>
+        // Text on one line, the buttons under it: two 44px buttons and the text
+        // do not fit side by side at 360px.
+        return `<div style="margin-top:8px;padding:8px;background:#f9fafb;border-radius:8px;">
+          <div class="list-meta" style="margin:0;"><span class="badge" style="background:#2563eb;color:white;">OPENED</span>
+            ${amount} left${left ? ` (${left})` : ''} · opened ${escapeHtml(formatDateTime(u.opened_at))}${u.opened_by_name ? ' by ' + escapeHtml(u.opened_by_name) : ''}</div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+            ${u.untouched && currentUser && currentUser.role === 'admin'
+              ? `<button class="btn btn-outline btn-sm" style="width:auto;flex:0 0 auto;color:var(--red);" onclick="undoOpened(${Number(u.id)}, ${Number(it.id)}, this)">Undo (opened by mistake)</button>`
+              : ''}
+            <button class="btn btn-outline btn-sm" style="width:auto;flex:0 0 auto;" onclick="finishOpened(${Number(u.id)}, ${Number(it.id)}, this)">Finish</button>
+          </div>
         </div>`;
       }).join('');
       // No links left: a unit outlived the last product made from it — it can
       // only be finished, not opened again. Same as the desktop till.
       const linked = portion.links.length > 0;
-      const action = linked && sealedQty >= 0.001
+      const canOpen = linked && sealedQty >= 0.001;
+      const action = canOpen
         ? `<button class="btn btn-primary btn-sm" style="width:auto;flex:0 0 auto;" onclick="openPortionItem(${Number(it.id)}, this)">Open</button>`
         : '<button class="btn btn-outline btn-sm" style="width:auto;flex:0 0 auto;" disabled>Open</button>';
+      // Why Open is dead, in words (the counter till's tooltip). Unlinked is
+      // already said by the line above the button.
+      const why = !canOpen && linked ? '<div class="us-why">No sealed unit left &mdash; restock it first</div>' : '';
       return `<div class="list-item">
         <div class="list-head">
           <span class="list-title">${escapeHtml(it.name)}${tag}${opened ? '' : ' <span class="badge muted">NOTHING OPENED</span>'}</span>
@@ -2310,6 +2465,7 @@
           <span class="list-meta">${linked ? `One ${escapeHtml(it.unit || 'unit')} makes ${makes}` : 'Nothing on the menu is made from this now — finish what is open'}</span>
           ${action}
         </div>
+        ${why}
       </div>`;
     }
 
@@ -2499,6 +2655,8 @@
       $('us-note').value = '';
       hideUseStockError();
       openSheet('us-sheet');
+      // Straight into the quantity with the 1 selected, so typing replaces it.
+      setTimeout(() => { const q = $('us-qty'); q.focus(); q.select(); }, 200);
     }
 
     async function confirmUseStock(btn) {
@@ -2565,6 +2723,19 @@
     // price is editable, because bulk is negotiated at this counter); one WITHOUT
     // is the custom cake, where the description IS the specification.
     let poLines = [];
+
+    // An unfinished pre-order EXPIRES the moment the cashier does anything else
+    // with the cart: rings up a sale, pays, resumes a parked bill, or presses
+    // Clear. On the phone the cart sheet is opened OVER the pre-order sheet to
+    // pick a customer, and every one of those is reachable from it; leaving the
+    // half-typed order underneath would let a later Save convert (and clear) a
+    // cart that has nothing to do with it. Same rule as the counter till's
+    // poExpireDetour().
+    function poExpireDetour(silent) {
+      if (!$('po-sheet').classList.contains('open')) return; // no pre-order in progress
+      closePreorder();
+      if (!silent) toast('The unfinished pre-order was discarded. Tap Pre-order to start it again.', 'error');
+    }
 
     function poShowError(msg) {
       const el = $('po-error');
@@ -2701,6 +2872,7 @@
         openNewCust(); // the + New button's own path, not a second one
         return;
       }
+      syncCartPreorderBtn();
       openSheet('cart-sheet');
       setTimeout(() => { const i = $('cust-search'); if (i) i.focus(); }, 200);
       toast('Search the customer by name or phone, or tap + New. Your order is kept.');
@@ -2881,14 +3053,26 @@
       const balance = Number(order.balance != null ? order.balance : total - paid);
       $('po-done-body').innerHTML = `
         <div style="text-align:center;margin-bottom:12px;"><span class="badge success" style="font-size:0.95rem;padding:6px 14px;">Pre-order #${order.id}</span></div>
-        <div class="sum-row"><span>Customer</span><strong>${escapeHtml(order.customer_name || '')}</strong></div>
+        <div class="sum-row"><span>Customer</span><strong style="text-align:right;">${escapeHtml(order.customer_name || '')}${order.customer_phone ? ' · ' + escapeHtml(order.customer_phone) : ''}</strong></div>
         <div class="sum-row"><span>Collect on</span><strong>${escapeHtml(formatDate(order.collection_date))}${order.collection_time ? ' · ' + escapeHtml(order.collection_time) : ''}</strong></div>
         <div class="sum-row"><span>Order total</span><span>${fmt(total)}</span></div>
         <div class="sum-row"><span>Deposit taken</span><span>${fmt(paid)}</span></div>
         <div class="sum-row total"><span>Balance due on collection</span><span>${fmt(balance)}</span></div>
         <div class="list-meta" style="margin-top:10px;">No stock is held for this order &mdash; it is baked or picked on the day. Ring it up from the Pre-orders screen when the customer comes in.</div>`;
+      // Deposit slip, when money was taken: the server has already queued it on
+      // the shop printer (slip_text). This button is the browser-print fallback,
+      // through the same openAndPrint() the receipts use, without the logo so it
+      // cannot pass for a sales receipt.
+      if (order.slip_text) {
+        const slipBtn = document.createElement('button');
+        slipBtn.className = 'btn btn-outline';
+        slipBtn.style.marginTop = '12px';
+        slipBtn.textContent = 'Print deposit slip';
+        slipBtn.onclick = () => openAndPrint(order.slip_text, false);
+        $('po-done-body').appendChild(slipBtn);
+      }
       openSheet('po-done-sheet');
-      toast(`Pre-order #${order.id} taken for ${order.collection_date}`);
+      toast(`Pre-order #${order.id} taken for ${order.collection_date} — ${fmt(balance)} still to pay.`);
     }
 
     // The badge beside the Pre-order button: work already due, so a cashier can
@@ -2901,12 +3085,21 @@
         const s = await api('/api/preorders/summary');
         const due = Number(s.due_today || 0);
         const overdue = Number(s.overdue || 0);
-        if (!due && !overdue) { el.style.display = 'none'; el.textContent = ''; return; }
+        const detail = $('preorder-due-detail');
+        if (!due && !overdue) {
+          el.style.display = 'none'; el.textContent = '';
+          if (detail) { detail.style.display = 'none'; detail.textContent = ''; }
+          return;
+        }
         const parts = [];
         if (due) parts.push(`${due} due today`);
         if (overdue) parts.push(`${overdue} overdue`);
         el.textContent = parts.join(' \u00b7 ');
         el.style.display = 'inline-block';
+        if (detail) {
+          detail.textContent = `${s.to_bake_today || 0} still to bake today \u00b7 ${s.ready_today || 0} ready to hand over \u00b7 ${s.upcoming || 0} upcoming`;
+          detail.style.display = 'block';
+        }
       } catch {}
     }
 

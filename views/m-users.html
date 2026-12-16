@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#e83e8c">
+  <title>KUKI · Users</title>
+  <link rel="icon" href="/public/img/kuki_logo.png">
+  <link rel="stylesheet" href="/public/css/mobile.css">
+  <style>
+    .u-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .u-owes { font-weight: 700; color: var(--red); white-space: nowrap; }
+    .u-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .u-actions .btn { min-height: 44px; }
+    .hint { font-size: 0.78rem; color: var(--ink-soft); margin-top: 4px; line-height: 1.35; }
+    .toggle-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 6px 0 12px; min-height: 44px; }
+    .toggle-row .t-label { font-size: 0.92rem; font-weight: 600; }
+    .toggle-row input { width: 26px; height: 26px; flex-shrink: 0; margin-top: 2px; accent-color: var(--pink); }
+    .toggle-row.locked { opacity: 0.75; }
+    .field input:disabled { background: #f3f4f6; color: var(--ink-soft); }
+    .acct-balance { font-size: 1.2rem; margin-bottom: 12px; }
+    .acct-balance strong.owes { color: var(--red); }
+    .acct-balance strong.clear { color: var(--green); }
+    .acct-form { background: #f9fafb; border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 14px; }
+    .ledger-row { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 0.88rem; }
+    .ledger-row:last-child { border-bottom: none; }
+    .ledger-row .l-main { flex: 1; min-width: 0; }
+    .ledger-row .l-meta { font-size: 0.75rem; color: var(--ink-soft); margin-top: 2px; }
+    .ledger-row .l-amt { font-weight: 700; white-space: nowrap; }
+    .ledger-row .l-amt.charge { color: var(--red); }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <a href="/m" class="back">‹</a>
+    <h1>Users</h1>
+    <a href="/users?desktop=1" class="right">Desktop</a>
+  </div>
+
+  <div id="users-list"><div class="empty">Loading…</div></div>
+  <button class="fab" id="add-fab" style="display:none;" onclick="showAddUser()" aria-label="Add user">+</button>
+
+  <!-- Add / edit a user -->
+  <div class="sheet" id="user-sheet" onclick="if(event.target===this)closeSheet('user-sheet')">
+    <div class="sheet-inner">
+      <div class="sheet-handle"></div>
+      <h3 id="user-sheet-title">Add user</h3>
+      <input type="hidden" id="user-id">
+      <div class="field"><label for="user-username">Username</label><input type="text" id="user-username" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off"></div>
+      <div class="field"><label for="user-fullname">Full name</label><input type="text" id="user-fullname"></div>
+      <div class="field"><label for="user-password">Password <span id="pw-hint" style="text-transform:none;letter-spacing:0;">(required)</span></label><input type="password" id="user-password" autocomplete="new-password"></div>
+      <div class="field">
+        <label for="user-role">Role</label>
+        <select id="user-role">
+          <option value="cashier">Cashier</option>
+          <option value="admin">Admin</option>
+        </select>
+      </div>
+      <label class="toggle-row" for="user-active"><span class="t-label">Active</span><input type="checkbox" id="user-active" checked></label>
+      <label class="toggle-row" for="user-dash-money" id="dash-money-row">
+        <span>
+          <span class="t-label">Show today's money on the dashboard</span>
+          <div class="hint" id="user-dash-money-hint"></div>
+        </span>
+        <input type="checkbox" id="user-dash-money">
+      </label>
+      <div class="btn-row">
+        <button class="btn btn-outline" onclick="closeSheet('user-sheet')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveUser(this)">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- A user's pending account: shortages charged to them, and what was paid back or written off. -->
+  <div class="sheet" id="acct-sheet" onclick="if(event.target===this)closeSheet('acct-sheet')">
+    <div class="sheet-inner">
+      <div class="sheet-handle"></div>
+      <h3 id="acct-title">Account</h3>
+      <div class="acct-balance">Owes: <strong id="acct-balance">-</strong></div>
+      <div class="acct-form">
+        <div class="field">
+          <label for="acct-kind">Record</label>
+          <select id="acct-kind">
+            <option value="payment">Payment received</option>
+            <option value="write_off">Write off</option>
+            <option value="charge">Charge (add)</option>
+          </select>
+        </div>
+        <div class="field"><label for="acct-amount">Amount</label><input type="number" min="0" step="any" inputmode="decimal" id="acct-amount"></div>
+        <div class="field"><label for="acct-note">Note <span id="acct-note-hint" style="text-transform:none;letter-spacing:0;">(optional)</span></label><input type="text" id="acct-note" placeholder="e.g. paid in cash, deducted from salary"></div>
+        <button class="btn btn-primary" onclick="saveEntry(this)">Save</button>
+        <div class="hint" style="margin-top:8px;">Nothing is ever edited or deleted. A charge made in error is put right with a write-off that says why.</div>
+      </div>
+      <div id="acct-ledger"></div>
+      <button class="btn btn-outline" style="margin-top:12px;" onclick="closeSheet('acct-sheet')">Close</button>
+    </div>
+  </div>
+
+  <script src="/public/js/mobile.js"></script>
+  <script>
+    let allUsers = [];
+    // What each user owes for shortages charged to them (cashier_ledger).
+    let balances = {};
+
+    async function load() {
+      await bootMobile();
+      // Every route behind this page is adminOnly; the dashboard hides the link
+      // from cashiers, so this only catches someone typing the address.
+      if (!currentUser || currentUser.role !== 'admin') {
+        $('users-list').innerHTML = '<div class="empty">User management is for admins only.</div>';
+        return;
+      }
+      $('add-fab').style.display = 'block';
+      await loadUsers();
+    }
+
+    async function loadUsers() {
+      allUsers = await api('/api/settings/users');
+      // The balances are extra: if they fail, the list still loads.
+      try { balances = Object.fromEntries((await api('/api/cash/accounts')).map(a => [a.user_id, a.balance])); } catch { balances = {}; }
+      if (!allUsers.length) { $('users-list').innerHTML = '<div class="empty">No users</div>'; return; }
+      $('users-list').innerHTML = allUsers.map(u => {
+        const owes = balances[u.id] || 0;
+        const dash = u.role === 'admin'
+          ? '<span class="badge muted">Money: always (admin)</span>'
+          : (u.show_dashboard_money ? '<span class="badge info">Money shown</span>' : '<span class="badge muted">Money hidden</span>');
+        return `<div class="list-item">
+          <div class="list-head">
+            <span class="list-title">${escapeHtml(u.full_name)}</span>
+            ${owes > 0 ? `<span class="u-owes">Owes ${fmt(owes)}</span>` : ''}
+          </div>
+          <div class="list-meta">@${escapeHtml(u.username)} · created ${escapeHtml(formatDate(u.created_at))}</div>
+          <div class="u-badges">
+            <span class="badge ${u.role === 'admin' ? 'info' : 'muted'}">${escapeHtml(u.role)}</span>
+            <span class="badge ${u.is_active ? 'success' : 'danger'}">${u.is_active ? 'Active' : 'Disabled'}</span>
+            ${dash}
+          </div>
+          <div class="u-actions">
+            <button class="btn btn-outline btn-sm" onclick="editUser(${u.id})">Edit</button>
+            <button class="btn btn-outline btn-sm" onclick="openAccount(${u.id}, this)">Account</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function showAddUser() {
+      $('user-sheet-title').textContent = 'Add user';
+      $('user-id').value = '';
+      $('user-username').value = '';
+      $('user-username').disabled = false;
+      $('user-fullname').value = '';
+      $('user-password').value = '';
+      $('pw-hint').textContent = '(required)';
+      $('user-role').value = 'cashier';
+      $('user-active').checked = true;
+      const dashBox = $('user-dash-money');
+      dashBox.disabled = false;
+      dashBox.checked = false;
+      dashBox.dataset.cashierValue = '0';
+      syncDashMoneyField();
+      openSheet('user-sheet');
+    }
+
+    // An admin always sees the dashboard money, so for that role the box is
+    // shown ticked and locked rather than offering a choice that does nothing.
+    // The cashier's own choice is remembered underneath (dataset.cashierValue)
+    // so flipping the role to Admin and back does not lose it.
+    function syncDashMoneyField() {
+      const box = $('user-dash-money');
+      const isAdmin = $('user-role').value === 'admin';
+      if (isAdmin) {
+        if (!box.disabled) box.dataset.cashierValue = box.checked ? '1' : '0';
+        box.checked = true;
+        box.disabled = true;
+      } else {
+        if (box.disabled) box.checked = box.dataset.cashierValue === '1';
+        box.disabled = false;
+      }
+      $('dash-money-row').classList.toggle('locked', isAdmin);
+      $('user-dash-money-hint').textContent = isAdmin
+        ? 'Admins always see today\'s money on the dashboard.'
+        : 'Today\'s sales, profit, expenses and money received by method. When off, this cashier\'s dashboard shows only bill counts, stock alerts and recent bills.';
+    }
+    $('user-role').addEventListener('change', syncDashMoneyField);
+
+    // The username is the login and cannot be changed once made.
+    function editUser(id) {
+      const u = allUsers.find(x => x.id === id);
+      if (!u) return;
+      $('user-sheet-title').textContent = 'Edit user';
+      $('user-id').value = u.id;
+      $('user-username').value = u.username;
+      $('user-username').disabled = true;
+      $('user-fullname').value = u.full_name;
+      $('user-password').value = '';
+      $('pw-hint').textContent = '(leave blank to keep current)';
+      $('user-role').value = u.role;
+      $('user-active').checked = !!u.is_active;
+      const dashBox = $('user-dash-money');
+      dashBox.disabled = false;
+      dashBox.checked = !!u.show_dashboard_money;
+      dashBox.dataset.cashierValue = u.show_dashboard_money ? '1' : '0';
+      syncDashMoneyField();
+      openSheet('user-sheet');
+    }
+
+    async function saveUser(btn) {
+      const id = $('user-id').value;
+      const data = {
+        full_name: $('user-fullname').value,
+        role: $('user-role').value,
+        is_active: $('user-active').checked ? 1 : 0,
+      };
+      // For an admin the box is locked on; store the cashier choice kept
+      // underneath instead, so a later demotion to cashier keeps it.
+      const dashBox = $('user-dash-money');
+      data.show_dashboard_money = dashBox.disabled ? dashBox.dataset.cashierValue === '1' : dashBox.checked;
+      const pw = $('user-password').value;
+
+      await withBusy(btn, async () => {
+        if (id) {
+          if (pw) data.password = pw;
+          await api(`/api/settings/users/${id}`, { method: 'PUT', body: data });
+        } else {
+          if (!pw) throw new Error('Password is required for new users');
+          data.username = $('user-username').value;
+          data.password = pw;
+          await api('/api/settings/users', { method: 'POST', body: data });
+        }
+        closeSheet('user-sheet');
+        toast('User saved!');
+        await loadUsers();
+      }, 'Saving…');
+    }
+
+    // ===== Pending account =====
+    const KIND_WORD = { cash_short: 'Cash short', stock_short: 'Stock short', charge: 'Charge', payment: 'Paid back', write_off: 'Written off' };
+
+    let acctUser = null;
+    async function openAccount(id, btn) {
+      await withBusy(btn, async () => {
+        acctUser = id;
+        $('acct-kind').value = 'payment';
+        syncNoteHint();
+        $('acct-amount').value = '';
+        $('acct-note').value = '';
+        await renderAccount();
+        openSheet('acct-sheet');
+      }, '…');
+    }
+
+    // Same rows as Closing.ledgerHtml() on the desktop, as a list: a positive
+    // amount is owed (a shortage or a charge), a negative one came off it.
+    async function renderAccount() {
+      const a = await api(`/api/cash/accounts/${acctUser}`);
+      $('acct-title').textContent = `Pending account — ${a.user.full_name}`;
+      const b = $('acct-balance');
+      b.textContent = fmt(Math.max(0, a.balance));
+      b.className = a.balance > 0 ? 'owes' : 'clear';
+      const entries = a.entries || [];
+      $('acct-ledger').innerHTML = entries.length
+        ? entries.map(e => `<div class="ledger-row">
+            <div class="l-main">
+              <strong>${escapeHtml(KIND_WORD[e.kind] || e.kind)}</strong>
+              ${e.note ? `<div class="l-meta">${escapeHtml(e.note)}</div>` : ''}
+              <div class="l-meta">by ${escapeHtml(e.created_by_name || '-')} · ${escapeHtml(formatDateTime(e.created_at))}</div>
+            </div>
+            <div class="l-amt${e.amount > 0 ? ' charge' : ''}">${e.amount > 0 ? '' : '−'}${fmt(Math.abs(e.amount))}</div>
+          </div>`).join('')
+        : '<div class="hint">Nothing on this account.</div>';
+    }
+
+    // A payment needs no note; a write-off or a charge must say why (the server
+    // refuses one without).
+    function syncNoteHint() {
+      $('acct-note-hint').textContent = $('acct-kind').value === 'payment' ? '(optional)' : '(required)';
+    }
+    $('acct-kind').addEventListener('change', syncNoteHint);
+
+    async function saveEntry(btn) {
+      const body = {
+        kind: $('acct-kind').value,
+        amount: Number($('acct-amount').value),
+        note: $('acct-note').value.trim(),
+      };
+      await withBusy(btn, async () => {
+        await api(`/api/cash/accounts/${acctUser}/entries`, { method: 'POST', body });
+        toast('Saved');
+        $('acct-amount').value = '';
+        $('acct-note').value = '';
+        await renderAccount();
+        await loadUsers();
+      }, '…');
+    }
+
+    load().catch(err => {
+      $('users-list').innerHTML = `<div class="empty">Could not load users: ${escapeHtml(err.message)}</div>`;
+    });
+  </script>
+</body>
+</html>

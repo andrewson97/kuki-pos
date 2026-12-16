@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { getDb } from "../db/database";
 import { todayDate } from "../utils/helpers";
-import { costOfGoods, dailySales, money, moneyReceivedByMethod, salesSummary } from "../services/sales";
+import { costOfGoods, dailySales, money, moneyReceivedByMethod, netProfit, salesSummary } from "../services/sales";
 
 const reports = new Hono();
 
@@ -59,6 +59,9 @@ reports.get("/daily", (c) => {
   `).all(date);
 
   const grossProfit = money(sales.net_sales - totalCost.total_cost);
+  // Same formula as /monthly and /range (services/sales.ts netProfit): other
+  // income added, wastage taken off.
+  const net = netProfit(date, date, sales.net_sales, totalCost.total_cost);
 
   return c.json({
     date,
@@ -71,6 +74,9 @@ reports.get("/daily", (c) => {
     by_payment: byPayment,
     top_products: topProducts,
     expenses: expenses.total_expenses,
+    other_income: net.other_income,
+    total_income: net.total_income,
+    net_profit: net.net_profit,
     disposal_loss: disposals.total_loss,
     disposal_count: disposals.count,
     disposals: disposalItems,

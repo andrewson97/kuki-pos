@@ -22,25 +22,73 @@
     .po-lines { margin: 6px 0 0; font-size: 0.82rem; color: var(--ink); }
     .po-lines div { padding: 1px 0; }
     .po-lines .custom { color: var(--indigo); }
+    .po-lines .price { color: var(--ink-soft); font-size: 0.76rem; }
     .po-note {
       background: #fffbe6; border: 1px solid #ffe69c; border-radius: 6px;
       padding: 5px 7px; font-size: 0.78rem; margin-top: 6px; white-space: pre-wrap;
     }
+    .po-readonly { font-size: 0.78rem; color: var(--ink-soft); margin-top: 6px; }
+    /* Buttons on a card sit inside a tappable card, so each one is a full
+       44px target; a near-miss would open the details sheet instead. */
+    .po-actions { display: flex; gap: 8px; margin-top: 8px; }
+    .po-actions .btn { flex: 1; min-height: 44px; padding: 8px 6px; font-size: 0.85rem; }
+    .po-actions .btn.narrow { flex: 0 0 auto; width: auto; padding: 8px 14px; }
+
+    /* View tabs: the desktop button group, as a thumb-sized segmented row */
+    .po-tabs { display: flex; gap: 6px; padding: 10px 14px 0; background: white; }
+    .po-tabs button {
+      flex: 1; min-height: 44px; border-radius: 10px; border: 1.5px solid var(--line);
+      background: white; color: var(--ink); font-weight: 600; font-size: 0.82rem; padding: 4px 2px;
+    }
+    .po-tabs button.active { background: var(--pink); border-color: var(--pink); color: white; }
+    .po-tabs button.danger { color: var(--red); }
+    .po-tabs button.danger.active { background: var(--red); border-color: var(--red); color: white; }
+    .filters input, .filters select { min-height: 44px; }
+    .filters .btn { width: auto; min-height: 44px; padding: 8px 14px; }
+    .rec-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 14px; background: white; border-bottom: 1px solid var(--line); }
+    .rec-filters .field { margin-bottom: 0; }
+    .rec-filters .field input, .rec-filters .field select { padding: 10px; min-height: 44px; }
+    .rec-filters .full { grid-column: 1 / -1; }
+
+    /* Summary: five counts in a 3-column grid, then the two money tiles */
+    .po-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .po-stats .stat-tile { padding: 10px; }
+    .po-stats .stat-tile .val { font-size: 1.2rem; }
+    .po-stats .span2 { grid-column: span 2; }
+    .stat-tile[onclick] { cursor: pointer; }
+    .stat-tile[onclick]:active { background: #f9fafb; }
+    .overdue-alert {
+      background: #fee2e2; color: #991b1b; border-radius: 10px; padding: 10px 12px;
+      font-size: 0.85rem; margin-bottom: 10px; display: flex; align-items: center; gap: 10px;
+    }
+    .overdue-alert .btn { width: auto; min-height: 44px; padding: 8px 12px; background: var(--red); color: white; flex-shrink: 0; }
+
     .charge-box {
       background: var(--green-soft); border: 1.5px solid var(--green); border-radius: 10px;
       padding: 12px; text-align: center; margin: 12px 0;
     }
+    .charge-box.due { background: #eff6ff; border-color: var(--blue); }
     .charge-box .lbl { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-soft); font-weight: 700; }
     .charge-box .amt { font-size: 1.8rem; font-weight: 800; color: var(--ink); }
     .charge-box .sub { font-size: 0.78rem; color: var(--ink-soft); }
-    .kv { display: flex; justify-content: space-between; font-size: 0.85rem; padding: 3px 0; }
+    .kv { display: flex; justify-content: space-between; gap: 10px; font-size: 0.85rem; padding: 3px 0; }
+    .kv > span:last-child { text-align: right; }
+    .pay-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 0.85rem; }
+    .pay-row .main { flex: 1; min-width: 0; }
+    .pay-row .del { width: 44px; height: 44px; padding: 0; flex-shrink: 0; }
     .slip {
       font-family: monospace; font-size: 0.72rem; white-space: pre-wrap;
       background: #fafafa; border: 1px solid var(--line); border-radius: 8px; padding: 8px; max-height: 45vh; overflow: auto;
     }
+    .rc-head { text-align: center; margin-bottom: 10px; }
+    .rc-head img { max-width: 120px; max-height: 80px; display: block; margin: 0 auto 6px; }
     .ed-line { border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin-bottom: 8px; }
     .ed-line .row2 { display: flex; gap: 8px; }
     .ed-line .row2 .field { flex: 1; margin-bottom: 0; }
+    .info-box { font-size: 0.85rem; color: var(--ink-soft); margin-bottom: 10px; background: #f9fafb; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+    .radio-opt { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 0.9rem; }
+    .radio-opt input { width: 22px; height: 22px; margin: 0; flex-shrink: 0; }
+    .hint { font-size: 0.78rem; color: var(--ink-soft); margin: 0 0 8px 32px; }
   </style>
 </head>
 <body>
@@ -50,22 +98,44 @@
     <a href="/preorders?desktop=1" class="right">Desktop</a>
   </div>
 
-  <!-- What has to be made, and what is already late -->
-  <div id="summary-bar" class="container" style="padding-top:10px;"></div>
+  <!-- What has to be made, and what money is tied up in it -->
+  <div id="summary-bar" class="container" style="padding-top:10px;padding-bottom:10px;"></div>
 
-  <div class="filters">
-    <select id="filter-view" onchange="loadOrders()">
-      <option value="work">To make (all outstanding)</option>
-      <option value="today">Today</option>
-      <option value="overdue">Overdue only</option>
-      <option value="record">All orders (recent first)</option>
-    </select>
-    <input type="text" id="filter-q" placeholder="Customer / phone / cake">
+  <div class="po-tabs">
+    <button id="view-btn-work" class="active" onclick="setView('work')">To make</button>
+    <button id="view-btn-today" onclick="setView('today')">Today</button>
+    <button id="view-btn-overdue" class="danger" onclick="setView('overdue')">Overdue</button>
+    <button id="view-btn-record" onclick="setView('record')">All orders</button>
+  </div>
+
+  <!-- To make / Today / Overdue: a quick filter over the list already loaded -->
+  <div class="filters" id="quick-filters">
+    <input type="search" id="filter-q" placeholder="Customer / phone / cake">
+    <button class="btn btn-outline" onclick="refreshAll()" aria-label="Refresh">↻</button>
+  </div>
+
+  <!-- All orders: the searchable record, filtered on the server like desktop -->
+  <div class="rec-filters" id="record-filters" style="display:none;">
+    <div class="field"><label>Collection from</label><input type="date" id="f-from"></div>
+    <div class="field"><label>Collection to</label><input type="date" id="f-to"></div>
+    <div class="field full"><label>Status</label>
+      <select id="f-status">
+        <option value="all">Any status</option>
+        <option value="open">Still owed</option>
+        <option value="taken">To make</option>
+        <option value="ready">Ready</option>
+        <option value="collected">Collected</option>
+        <option value="cancelled">Cancelled</option>
+      </select>
+    </div>
+    <div class="field full"><input type="search" id="f-q" placeholder="Customer, phone, cake…" enterkeyhint="search"></div>
+    <button class="btn btn-primary" onclick="loadOrders()">Search</button>
+    <button class="btn btn-outline" onclick="refreshAll()">Refresh</button>
   </div>
 
   <div id="po-list"><div class="empty">Loading…</div></div>
 
-  <!-- Order detail -->
+  <!-- Order detail: the record half (payments, bill, who took it) plus every action -->
   <div class="sheet" id="detail-sheet" onclick="if(event.target===this)closeSheet('detail-sheet')">
     <div class="sheet-inner">
       <div class="sheet-handle"></div>
@@ -73,13 +143,13 @@
     </div>
   </div>
 
-  <!-- Take a payment -->
+  <!-- Take a payment before collection -->
   <div class="sheet" id="pay-sheet" onclick="if(event.target===this)closeSheet('pay-sheet')">
     <div class="sheet-inner">
       <div class="sheet-handle"></div>
       <h3>Take a payment</h3>
       <input type="hidden" id="py-id">
-      <div id="py-info" style="font-size:0.85rem;color:var(--ink-soft);margin-bottom:10px;"></div>
+      <div id="py-info" class="info-box"></div>
       <div class="field"><label>Amount (Rs.)</label><input type="number" id="py-amount" min="0" step="any" inputmode="decimal"></div>
       <div class="field"><label>Method</label>
         <select id="py-method"><option value="cash">Cash</option><option value="card">Card</option><option value="upi">LankaQR</option></select>
@@ -87,28 +157,34 @@
       <div class="field"><label>Paid on</label><input type="date" id="py-date"></div>
       <div class="btn-row">
         <button class="btn btn-outline" onclick="closeSheet('pay-sheet')">Cancel</button>
-        <button class="btn btn-success" onclick="submitPayment(this)">Record</button>
+        <button class="btn btn-success" onclick="submitPayment(this)">Record payment</button>
       </div>
     </div>
   </div>
 
-  <!-- Cancel (admin): an order with money on it needs a decision about that
-       money - refund (and how) or keep. See POST /:id/cancel. -->
+  <!-- Cancel (admin): an order with money on it cannot be cancelled without
+       deciding what happens to that money - see POST /:id/cancel. -->
   <div class="sheet" id="cancel-sheet" onclick="if(event.target===this)closeSheet('cancel-sheet')">
     <div class="sheet-inner">
       <div class="sheet-handle"></div>
-      <h3 id="cn-title">Cancel order</h3>
-      <div id="cn-info" style="font-size:0.85rem;color:var(--ink-soft);margin-bottom:10px;"></div>
-      <div class="field"><label>Reason (optional)</label><input type="text" id="cn-reason" maxlength="500" placeholder="e.g. no show"></div>
-      <div class="field" id="cn-deposit-wrap"><label id="cn-deposit-label">Deposit</label>
-        <select id="cn-deposit" onchange="syncCancelHint()">
-          <option value="">Choose what happens to it…</option>
-          <option value="refund:cash">Refund in cash (from the drawer)</option>
-          <option value="refund:card">Refund by card</option>
-          <option value="refund:upi">Refund by LankaQR</option>
-          <option value="keep">Keep it (customer forfeits it)</option>
-        </select>
-        <div id="cn-hint" style="font-size:0.78rem;color:var(--ink-soft);margin-top:4px;"></div>
+      <h3 id="cn-title">Cancel pre-order</h3>
+      <div id="cn-info" class="info-box"></div>
+      <div class="field"><label>Reason (optional)</label><input type="text" id="cn-reason" maxlength="500" placeholder="e.g. customer changed the date, no show"></div>
+      <div id="cn-deposit-wrap" style="margin-bottom:12px;">
+        <div style="font-weight:700;font-size:0.88rem;margin-bottom:4px;">Deposit of <span id="cn-paid"></span> — what happens to it?</div>
+        <label class="radio-opt"><input type="radio" name="cn-action" id="cn-action-refund" value="refund" onchange="syncCancelChoice()"> Refund it to the customer</label>
+        <div id="cn-refund-wrap" style="margin-left:32px;">
+          <div class="field" style="margin-bottom:4px;">
+            <select id="cn-refund-method">
+              <option value="cash">Cash - from the drawer</option>
+              <option value="card">Card</option>
+              <option value="upi">LankaQR</option>
+            </select>
+          </div>
+          <div class="hint" style="margin-left:0;">A cash refund comes out of the drawer for this shift. It is not an expense.</div>
+        </div>
+        <label class="radio-opt"><input type="radio" name="cn-action" id="cn-action-keep" value="keep" onchange="syncCancelChoice()"> Keep it (customer forfeits the deposit)</label>
+        <div class="hint">Recorded as today's income. No money moves.</div>
       </div>
       <div class="btn-row">
         <button class="btn btn-outline" onclick="closeSheet('cancel-sheet')">Back</button>
@@ -117,11 +193,11 @@
     </div>
   </div>
 
-  <!-- Collect -->
+  <!-- Collect: the moment of sale -->
   <div class="sheet" id="collect-sheet" onclick="if(event.target===this)closeSheet('collect-sheet')">
     <div class="sheet-inner">
       <div class="sheet-handle"></div>
-      <h3 id="cl-title">Collect</h3>
+      <h3 id="cl-title">Collect order</h3>
       <div id="cl-body"></div>
       <div class="field"><label>Discount (Rs.)</label><input type="number" id="cl-discount" min="0" step="any" value="0" inputmode="decimal" oninput="recalcCollect()"></div>
       <div class="field"><label>Payment method</label>
@@ -136,53 +212,62 @@
     </div>
   </div>
 
-  <!-- Edit -->
+  <!-- Edit: only reachable while taken/ready -->
   <div class="sheet" id="edit-sheet" onclick="if(event.target===this)closeSheet('edit-sheet')">
     <div class="sheet-inner">
       <div class="sheet-handle"></div>
-      <h3 id="ed-title">Edit order</h3>
+      <h3 id="ed-title">Edit pre-order</h3>
       <input type="hidden" id="ed-id">
       <div class="field"><label>Collection date</label><input type="date" id="ed-date"></div>
       <div class="field"><label>Time (free text)</label><input type="text" id="ed-time" maxlength="50" placeholder="e.g. 4 pm"></div>
-      <label style="font-size:0.78rem;font-weight:600;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.05em;">Lines (saving replaces all)</label>
+      <label style="font-size:0.78rem;font-weight:600;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.05em;">Lines (saving replaces every line)</label>
       <div id="ed-lines" style="margin-top:6px;"></div>
       <div class="field"><label>Add a menu item</label><select id="ed-product" onchange="addProductLine(this.value)"></select></div>
-      <button class="btn btn-outline btn-sm" style="margin-bottom:10px;" onclick="addCustomLine()">+ Custom cake line</button>
-      <div class="kv" style="font-weight:700;"><span>Order total</span><span id="ed-total">—</span></div>
-      <div class="field"><label>Notes</label><textarea id="ed-notes" rows="2" maxlength="2000"></textarea></div>
+      <button class="btn btn-outline" style="margin-bottom:10px;" onclick="addCustomLine()">+ Add custom cake line</button>
+      <div class="kv" style="font-weight:700;font-size:1rem;"><span>Order total</span><span id="ed-total">—</span></div>
+      <div class="field" style="margin-top:8px;"><label>Notes</label><textarea id="ed-notes" rows="2" maxlength="2000"></textarea></div>
       <div class="btn-row">
         <button class="btn btn-outline" onclick="closeSheet('edit-sheet')">Cancel</button>
-        <button class="btn btn-primary" onclick="submitEdit(this)">Save</button>
+        <button class="btn btn-primary" onclick="submitEdit(this)">Save changes</button>
       </div>
     </div>
   </div>
 
-  <!-- Receipt -->
+  <!-- Receipt, also used for the deposit slip -->
   <div class="sheet" id="receipt-sheet" onclick="if(event.target===this)closeSheet('receipt-sheet')">
     <div class="sheet-inner">
       <div class="sheet-handle"></div>
       <h3 id="rc-title">Receipt</h3>
-      <div id="rc-headline" style="font-weight:700;margin-bottom:8px;"></div>
+      <div class="rc-head">
+        <img id="rc-logo" src="/public/img/kuki_logo.png" alt="KUKI">
+        <span class="badge success" style="font-size:0.85rem;" id="rc-token">Receipt</span>
+        <div id="rc-headline" style="font-weight:700;font-size:1.05rem;margin-top:6px;"></div>
+      </div>
       <div class="slip" id="rc-text"></div>
       <div class="btn-row" style="margin-top:12px;">
-        <button class="btn btn-outline" onclick="printSlip('kitchen')">Kitchen copy</button>
-        <button class="btn btn-primary" onclick="printSlip('customer')">Print</button>
+        <button class="btn btn-outline" onclick="printSlip('kitchen')">Print kitchen copy</button>
+        <button class="btn btn-outline" onclick="printSlip('customer')">Print customer copy</button>
       </div>
-      <button class="btn btn-outline" style="margin-top:8px;" onclick="closeSheet('receipt-sheet')">Done</button>
+      <button class="btn btn-primary" style="margin-top:8px;" onclick="closeSheet('receipt-sheet')">Done</button>
     </div>
   </div>
 
   <script src="/public/js/mobile.js"></script>
   <script>
-    // The phone is the kitchen's screen: the default list is every order the shop
-    // still owes, grouped by collection day with everything late at the top, and
-    // each card carries its lines because the cake specification IS the order.
+    // The phone is the kitchen's screen. The owner's question every morning is
+    // "what do I have to make, and when", so the default list is every order the
+    // shop still owes (taken|ready, any date), grouped by collection day with
+    // everything late pulled into one red group at the top. Each card carries
+    // its lines because the cake specification IS the order. The flat,
+    // searchable record lives behind "All orders", where a record belongs.
     let orders = [];
     let summary = null;
+    let view = 'work';
     let detailOrder = null;
     let collectOrder = null;
     let products = [];
     let editLines = [];
+    let cancelPaid = 0;
     let lastReceiptText = '';
     let lastKitchenText = '';
     let lastNoLogo = false;
@@ -192,26 +277,33 @@
     const STATUS_LABEL = { taken: 'To make', ready: 'Ready', collected: 'Collected', cancelled: 'Cancelled' };
     const STATUS_BADGE = { taken: 'warning', ready: 'success', collected: 'muted', cancelled: 'muted' };
 
+    function statusBadge(o) {
+      return `<span class="badge ${STATUS_BADGE[o.status] || 'muted'}">${escapeHtml(STATUS_LABEL[o.status] || o.status)}</span>`;
+    }
+
     // 'upi' is what is stored; the shop and its customers call it LankaQR.
     function methodLabel(m) {
       const v = String(m || '').toLowerCase();
       return v === 'upi' ? 'LankaQR' : v === 'card' ? 'Card' : v === 'cash' ? 'Cash' : String(m || '-');
     }
 
-    // What became of a cancelled order's deposit (refunded / kept), or that it
-    // was never settled, for an order cancelled before cancelling required it.
+    // What became of a cancelled order's deposit. Cancelling now has to settle
+    // it (refund or keep), so a cancelled order with money on it says which; an
+    // order cancelled before that rule existed says it was never settled,
+    // rather than letting money owed back disappear from the screen.
     function depositOutcomeText(o) {
       if (o.status !== 'cancelled') return '';
       if (o.deposit_outcome === 'refunded') return `deposit ${fmt(o.deposit_settled_amount)} refunded (${methodLabel(o.deposit_refund_method)})`;
       if (o.deposit_outcome === 'kept') return `deposit ${fmt(o.deposit_settled_amount)} kept as income`;
       if (o.amount_paid > 0) return `deposit ${fmt(o.amount_paid)} not settled`;
-      return 'no deposit';
+      return 'no deposit to settle';
     }
 
     // ----- Business dates -------------------------------------------------
     // collection_date and paid_on are plain YYYY-MM-DD business dates: formatted
     // from their own parts, never through parseDbDate() (which appends 'Z' for
     // the UTC datetime('now') columns and would drag every cake back a day).
+    // created_at IS such a column, so that one keeps formatDateTime().
     const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     function dateParts(s) {
       const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s == null ? '' : s));
@@ -219,7 +311,7 @@
     }
     function formatBizDate(s) {
       const p = dateParts(s);
-      return p ? p[2] + ' ' + MONTHS[p[1] - 1] : '-';
+      return p ? p[2] + ' ' + MONTHS[p[1] - 1] + ' ' + p[0] : '-';
     }
     function daysFromToday(s) {
       const a = dateParts(s), b = dateParts(todayISO());
@@ -229,6 +321,7 @@
     function bizWeekday(s) {
       const p = dateParts(s);
       if (!p) return '';
+      // Built AND read in UTC, so no timezone can move it off its own day.
       return new Date(Date.UTC(p[0], p[1] - 1, p[2])).toLocaleDateString('en-LK', { timeZone: 'UTC', weekday: 'short' });
     }
     function dayLabel(s) {
@@ -250,7 +343,14 @@
     async function load() {
       await bootMobile();
       $('py-date').value = todayISO();
+      // The record opens on orders collected from today on, as on desktop.
+      $('f-from').value = todayISO();
       $('filter-q').addEventListener('input', renderOrders);
+      $('f-q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.target.blur(); loadOrders(); } });
+      await refreshAll();
+    }
+
+    async function refreshAll() {
       await Promise.all([loadSummary(), loadOrders()]);
     }
 
@@ -263,48 +363,90 @@
       renderSummary();
     }
 
+    function tile(label, value, valStyle, onclick, extraCls) {
+      return `<div class="stat-tile ${extraCls || ''}"${onclick ? ` onclick="${onclick}"` : ''}>
+        <div class="label">${escapeHtml(label)}</div>
+        <div class="val" style="${valStyle || ''}">${escapeHtml(String(value))}</div>
+      </div>`;
+    }
+
     function renderSummary() {
       if (!summary) { $('summary-bar').innerHTML = ''; return; }
       $('summary-bar').innerHTML = `
         ${summary.overdue > 0 ? `
-          <div style="background:#fee2e2;color:#991b1b;border-radius:10px;padding:10px 12px;font-size:0.85rem;font-weight:600;margin-bottom:10px;"
-               onclick="setView('overdue')">
-            ${escapeHtml(String(summary.overdue))} order${summary.overdue === 1 ? '' : 's'} overdue — tap to see
+          <div class="overdue-alert">
+            <div><strong>${escapeHtml(String(summary.overdue))} order${summary.overdue === 1 ? '' : 's'} past the collection date</strong> and still unsettled — phone the customer.</div>
+            <button class="btn" onclick="setView('overdue')">Show them</button>
           </div>` : ''}
-        <div class="stat-grid" style="margin-top:0;">
-          <div class="stat-tile" onclick="setView('today')"><div class="label">To bake today</div><div class="val">${escapeHtml(String(summary.to_bake_today))}</div></div>
-          <div class="stat-tile" onclick="setView('today')"><div class="label">Ready today</div><div class="val green">${escapeHtml(String(summary.ready_today))}</div></div>
-          <div class="stat-tile"><div class="label">Deposits held</div><div class="val" style="font-size:1.05rem;">${escapeHtml(fmt(summary.deposits_held))}</div></div>
-          <div class="stat-tile"><div class="label">Still to collect</div><div class="val" style="font-size:1.05rem;">${escapeHtml(fmt(summary.outstanding_balance))}</div></div>
+        <div class="po-stats">
+          ${tile('Overdue', summary.overdue, summary.overdue > 0 ? 'color:var(--red);' : 'color:var(--ink-soft);', "setView('overdue')")}
+          ${tile('To bake today', summary.to_bake_today, '', "setView('today')")}
+          ${tile('Ready today', summary.ready_today, 'color:var(--green);', "setView('today')")}
+          ${tile('Due today', summary.due_today, '', "setView('today')")}
+          ${tile('Upcoming', summary.upcoming, 'color:var(--ink-soft);', "setView('work')", 'span2')}
+        </div>
+        <div class="stat-grid" style="margin-top:8px;">
+          ${tile('Deposits held', fmt(summary.deposits_held), 'font-size:1.05rem;color:var(--green);')}
+          ${tile('Still to collect', fmt(summary.outstanding_balance), 'font-size:1.05rem;color:var(--blue);')}
         </div>`;
     }
 
-    function setView(v) {
-      $('filter-view').value = v;
+    function setView(next) {
+      view = next;
+      ['work', 'today', 'overdue', 'record'].forEach(v => {
+        const btn = $('view-btn-' + v);
+        if (btn) btn.classList.toggle('active', v === view);
+      });
+      $('record-filters').style.display = view === 'record' ? '' : 'none';
+      $('quick-filters').style.display = view === 'record' ? 'none' : '';
       loadOrders();
     }
 
-    async function loadOrders() {
-      const view = $('filter-view').value;
+    function buildQuery() {
       const p = new URLSearchParams();
-      if (view === 'work') { p.set('status', 'open'); p.set('sort', 'due'); }
-      // Today = the production list: still to make or hand over (taken/ready),
-      // due today or earlier, so an overdue cake stays on it (marked OVERDUE)
-      // and a collected or cancelled one does not clutter it.
-      else if (view === 'today') { p.set('to', 'today'); p.set('status', 'open'); p.set('sort', 'due'); }
-      else if (view === 'overdue') { p.set('overdue', '1'); p.set('sort', 'due'); }
-      else { p.set('status', 'all'); p.set('sort', 'recent'); }
-      p.set('limit', '300');
+      if (view === 'work') {
+        p.set('status', 'open');
+        p.set('sort', 'due');
+      } else if (view === 'today') {
+        // The production list: what still has to be made or handed over today.
+        // Only taken/ready - a collected or cancelled cake is not kitchen work -
+        // and everything due up to today, so an order that was due last Friday
+        // and never collected is on the list (in the red OVERDUE group) instead
+        // of dropping off it the morning after.
+        p.set('to', 'today');
+        p.set('status', 'open');
+        p.set('sort', 'due');
+      } else if (view === 'overdue') {
+        p.set('overdue', '1');
+        p.set('sort', 'due');
+      } else {
+        const from = $('f-from').value;
+        const to = $('f-to').value;
+        const status = $('f-status').value;
+        const q = $('f-q').value.trim();
+        if (from) p.set('from', from);
+        if (to) p.set('to', to);
+        if (status) p.set('status', status);
+        if (q) p.set('q', q);
+        p.set('sort', 'recent');
+      }
+      p.set('limit', '500');
+      return p;
+    }
+
+    async function loadOrders() {
       try {
-        orders = await api(`/api/preorders?${p}`);
+        orders = await api(`/api/preorders?${buildQuery()}`);
       } catch (err) {
         orders = [];
-        $('po-list').innerHTML = `<div class="empty">${escapeHtml(err.message || 'Could not load')}</div>`;
+        $('po-list').innerHTML = `<div class="empty" style="color:var(--red);">Could not load pre-orders: ${escapeHtml((err && err.message) || 'unknown error')}</div>`;
         return;
       }
       renderOrders();
     }
 
+    // The quick search on the work views filters what is already loaded; the
+    // record view searches on the server (q=) instead, so this is not applied there.
     function matches(o, q) {
       if (!q) return true;
       const hay = [o.customer_name, o.customer_phone, o.notes]
@@ -315,10 +457,25 @@
     }
 
     function renderOrders() {
+      if (!orders.length) {
+        const msg = view === 'overdue' ? 'Nothing overdue — every order is either still to come or settled.'
+          : view === 'today' ? 'Nothing to make or hand over today, and nothing overdue.'
+          : view === 'work' ? 'Nothing outstanding — there is no cake to make.'
+          : 'No orders match that search.';
+        $('po-list').innerHTML = `<div class="empty">${escapeHtml(msg)}</div>`;
+        return;
+      }
+      // The record is newest-taken first (sort=recent), so it is a flat list:
+      // grouping it by collection day would undo that order.
+      if (view === 'record') { $('po-list').innerHTML = orders.map(recordItem).join(''); return; }
+
       const q = $('filter-q').value.trim().toLowerCase();
       const list = orders.filter(o => matches(o, q));
-      if (!list.length) { $('po-list').innerHTML = '<div class="empty">Nothing here</div>'; return; }
+      if (!list.length) { $('po-list').innerHTML = '<div class="empty">Nothing matches that search.</div>'; return; }
 
+      // Group by collection day. Everything already late is pulled into one
+      // group at the top so a cake from last Friday cannot hide under a date
+      // heading nobody scrolls back to.
       const late = list.filter(o => o.is_overdue);
       const rest = list.filter(o => !o.is_overdue);
       const byDate = new Map();
@@ -331,25 +488,25 @@
       let html = '';
       let first = true;
       if (late.length) {
-        html += `<div class="po-sec late first">Overdue · ${late.length}</div>` + late.map(card).join('');
+        html += `<div class="po-sec late first">Overdue — ${late.length}</div>` + late.map(card).join('');
         first = false;
       }
       [...byDate.entries()]
         .sort((a, b) => String(a[0]).localeCompare(String(b[0])))
         .forEach(([date, group]) => {
-          html += `<div class="po-sec${first ? ' first' : ''}">${escapeHtml(dayLabel(date))} · ${group.length}</div>`;
+          html += `<div class="po-sec${first ? ' first' : ''}">${escapeHtml(dayLabel(date))} — ${group.length}</div>`;
           html += group.map(card).join('');
           first = false;
         });
       $('po-list').innerHTML = html;
     }
 
-    // A collected order's `balance` is total minus the DEPOSIT rows only — the
-    // rest was settled by the bill, not left owing — so it must never be shown
-    // as money the customer still owes.
+    // A collected order's `balance` is total minus the DEPOSIT rows only: the
+    // rest was settled by the bill, not left owing. Showing it as a balance
+    // would read as money the customer still owes, which is wrong.
     function moneyTail(o) {
       if (o.status === 'collected') return 'settled by bill';
-      if (o.status === 'cancelled') return escapeHtml(depositOutcomeText(o));
+      if (o.status === 'cancelled') return 'not collected · ' + escapeHtml(depositOutcomeText(o));
       return 'balance ' + escapeHtml(fmt(o.balance));
     }
     function moneyColor(o) {
@@ -358,28 +515,82 @@
       return o.balance > 0 ? 'var(--red)' : 'var(--green)';
     }
 
-    function card(o) {
-      const cls = o.is_overdue ? 'late' : o.status === 'ready' ? 'ready' : isOpenOrder(o) ? '' : 'closed';
-      const lines = (o.items || []).map(i => `
+    function cardLines(items) {
+      if (!items || !items.length) return '<div style="color:var(--red);">No lines on this order</div>';
+      return items.map(i => `
         <div><strong>${escapeHtml(String(i.quantity))}×</strong>
           <span class="${i.product_id ? '' : 'custom'}">${escapeHtml(i.description)}</span>
-        </div>`).join('') || '<div style="color:var(--red);">No lines</div>';
+          ${i.product_id ? '' : '<span class="badge muted">custom</span>'}
+          <span class="price">@ ${escapeHtml(fmt(i.unit_price))} = ${escapeHtml(fmt(i.quantity * i.unit_price))}</span>
+        </div>`).join('');
+    }
+
+    function card(o) {
+      const cls = o.is_overdue ? 'late' : o.status === 'ready' ? 'ready' : isOpenOrder(o) ? '' : 'closed';
+      // The two jobs done from the list many times a day — mark a cake ready,
+      // hand it over — are on the card; everything else is one tap away in
+      // the details sheet. stopPropagation keeps a button tap from also
+      // opening the sheet underneath it.
+      const actions = isOpenOrder(o) ? `
+          <div class="po-actions">
+            ${o.status === 'taken'
+              ? `<button class="btn btn-success" onclick="event.stopPropagation(); setStatus(${o.id}, 'ready', this)">Mark ready</button>`
+              : `<button class="btn btn-outline" onclick="event.stopPropagation(); setStatus(${o.id}, 'taken', this)">Back to to-make</button>`}
+            <button class="btn btn-primary" onclick="event.stopPropagation(); openCollect(${o.id}, this)">Collect${o.balance > 0 ? ' · ' + escapeHtml(fmt(o.balance)) : ''}</button>
+            <button class="btn btn-outline narrow" onclick="event.stopPropagation(); openDetail(${o.id})" aria-label="Details">⋯</button>
+          </div>` : `
+          <div class="po-readonly">${o.status === 'collected'
+            ? 'Collected and billed — closed, nothing further to do' + (o.bill_id ? ' (bill #' + escapeHtml(String(o.bill_id)) + ')' : '') + '.'
+            : 'Cancelled — closed, nothing further to do.'}</div>
+          ${o.status === 'collected' && o.bill_id ? `
+            <div class="po-actions">
+              <button class="btn btn-outline" onclick="event.stopPropagation(); viewBillReceipt(${o.bill_id})">Receipt</button>
+            </div>` : ''}`;
       return `
         <div class="list-item po-item ${cls}" onclick="openDetail(${o.id})">
           <div class="list-head">
-            <span class="list-title">${escapeHtml(o.customer_name || 'Unknown')}</span>
+            <span class="list-title">${escapeHtml(o.customer_name || 'Unknown customer')}</span>
             <span class="list-amount">${escapeHtml(fmt(o.total))}</span>
           </div>
+          ${o.customer_phone ? `<div class="list-meta">${escapeHtml(o.customer_phone)}</div>` : ''}
           <div class="list-head" style="margin-top:3px;">
             <span class="list-meta">#${escapeHtml(String(o.id))} · ${escapeHtml(dayLabel(o.collection_date))}${o.collection_time ? ' · ' + escapeHtml(o.collection_time) : ''}</span>
-            <span class="badge ${STATUS_BADGE[o.status] || 'muted'}">${escapeHtml(STATUS_LABEL[o.status] || o.status)}</span>
+            ${statusBadge(o)}
           </div>
+          <div class="po-lines">${cardLines(o.items)}</div>
+          ${o.notes ? `<div class="po-note">${escapeHtml(o.notes)}</div>` : ''}
+          <div class="list-head" style="margin-top:6px;">
+            <span class="list-meta">${o.amount_paid > 0 ? 'paid ' + escapeHtml(fmt(o.amount_paid)) : '<span style="color:var(--red);">no deposit</span>'}</span>
+            <span class="list-meta" style="font-weight:700;color:${moneyColor(o)};text-align:right;">${moneyTail(o)}</span>
+          </div>
+          ${o.is_overdue ? `<div style="margin-top:4px;"><span class="badge danger">OVERDUE · ${escapeHtml(lateText(o.collection_date))}</span></div>` : ''}
+          ${actions}
+        </div>`;
+    }
+
+    // The desktop record table, one row per card: collection, customer, lines,
+    // total / paid / balance, status, and who took the order.
+    function recordItem(o) {
+      const balance = o.status === 'collected' ? 'settled' : o.status === 'cancelled' ? '-' : fmt(o.balance);
+      const balColor = o.balance > 0 && isOpenOrder(o) ? 'var(--red)' : 'var(--ink-soft)';
+      const lines = (o.items || []).map(i => escapeHtml(i.quantity + '× ' + i.description)).join('<br>') || '-';
+      return `
+        <div class="list-item po-item ${o.is_overdue ? 'late' : ''}" onclick="openDetail(${o.id})">
+          <div class="list-head">
+            <span class="list-title">${escapeHtml(o.customer_name || '-')}</span>
+            <span class="list-amount">${escapeHtml(fmt(o.total))}</span>
+          </div>
+          <div class="list-head" style="margin-top:2px;">
+            <span class="list-meta">#${escapeHtml(String(o.id))} · ${escapeHtml(formatBizDate(o.collection_date))}${o.collection_time ? ' · ' + escapeHtml(o.collection_time) : ''}</span>
+            <span>${statusBadge(o)}${o.is_overdue ? ' <span class="badge danger">overdue</span>' : ''}</span>
+          </div>
+          ${o.customer_phone ? `<div class="list-meta">${escapeHtml(o.customer_phone)}</div>` : ''}
           <div class="po-lines">${lines}</div>
           <div class="list-head" style="margin-top:6px;">
-            <span class="list-meta">${o.amount_paid > 0 ? 'paid ' + escapeHtml(fmt(o.amount_paid)) : 'no deposit'}</span>
-            <span class="list-meta" style="font-weight:700;color:${moneyColor(o)};">${moneyTail(o)}</span>
+            <span class="list-meta">Paid ${escapeHtml(fmt(o.amount_paid))}</span>
+            <span class="list-meta" style="color:${balColor};font-weight:${o.balance > 0 && isOpenOrder(o) ? '700' : '400'};">Balance ${escapeHtml(balance)}</span>
           </div>
-          ${o.is_overdue ? `<div class="list-meta" style="color:var(--red);font-weight:700;margin-top:4px;">OVERDUE · ${escapeHtml(lateText(o.collection_date))}</div>` : ''}
+          <div class="list-meta">Taken by ${escapeHtml(o.taken_by || '-')}</div>
         </div>`;
     }
 
@@ -390,38 +601,57 @@
       try {
         detailOrder = await api(`/api/preorders/${id}`);
       } catch (err) {
-        $('detail-body').innerHTML = `<div class="empty">${escapeHtml(err.message || 'Could not load')}</div>`;
+        detailOrder = null;
+        $('detail-body').innerHTML = `<div class="empty" style="color:var(--red);">${escapeHtml((err && err.message) || 'Could not load this order')}</div>`;
         return;
       }
       renderDetail();
+    }
+
+    // Re-read the open detail sheet after a change made from somewhere else
+    // (a card button, the collect or edit sheet), so it never shows stale money.
+    async function refreshDetailIf(id) {
+      if (!detailOrder || detailOrder.id !== id || !$('detail-sheet').classList.contains('open')) return;
+      try {
+        detailOrder = await api(`/api/preorders/${id}`);
+        renderDetail();
+      } catch { /* the list refresh will show the state */ }
     }
 
     function renderDetail() {
       const o = detailOrder;
       if (!o) return;
       const items = (o.items || []).map(i => `
-        <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-size:0.88rem;">
-          <span class="${i.product_id ? '' : 'custom'}">${escapeHtml(i.description)}
-            <span style="color:var(--ink-soft);">× ${escapeHtml(String(i.quantity))}</span></span>
-          <span>${escapeHtml(fmt(i.quantity * i.unit_price))}</span>
-        </div>`).join('');
+        <div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:0.88rem;">
+          <span>
+            <span class="${i.product_id ? '' : 'custom'}" style="${i.product_id ? '' : 'color:var(--indigo);'}">${escapeHtml(i.description)}</span>
+            ${i.product_id ? '' : '<span class="badge muted">custom</span>'}
+            <div style="color:var(--ink-soft);font-size:0.8rem;">${escapeHtml(String(i.quantity))} × ${escapeHtml(fmt(i.unit_price))}</div>
+          </span>
+          <span style="white-space:nowrap;">${escapeHtml(fmt(i.quantity * i.unit_price))}</span>
+        </div>`).join('') || '<div class="kv"><span style="color:var(--ink-soft);">No lines</span></div>';
+      // Deleting a payment is admin-only and closed once the order is billed:
+      // the bill already counted that deposit, so removing it would unbalance it.
       const payments = (o.payments || []).map(p => `
-        <div class="kv">
-          <span style="color:var(--ink-soft);">${escapeHtml(formatBizDate(p.paid_on))} · ${escapeHtml(methodLabel(p.payment_method))}</span>
-          <span>${escapeHtml(fmt(p.amount))}
-            ${isAdmin() && o.status !== 'collected'
-              ? `<button class="btn btn-danger btn-sm" style="width:auto;display:inline-block;margin-left:6px;" onclick="deletePayment(${p.id}, this)">✕</button>`
-              : ''}</span>
+        <div class="pay-row">
+          <div class="main">
+            <div><strong>${escapeHtml(fmt(p.amount))}</strong> · ${escapeHtml(methodLabel(p.payment_method))}</div>
+            <div style="color:var(--ink-soft);font-size:0.78rem;">${escapeHtml(formatBizDate(p.paid_on))} · taken by ${escapeHtml(p.taken_by || '-')}</div>
+          </div>
+          ${isAdmin() && o.status !== 'collected'
+            ? `<button class="btn btn-danger del" onclick="deletePayment(${p.id}, this)" aria-label="Delete payment">✕</button>`
+            : ''}
         </div>`).join('') || '<div class="kv"><span style="color:var(--ink-soft);">No payment taken yet</span></div>';
 
       $('detail-body').innerHTML = `
-        <h3>#${escapeHtml(String(o.id))} · ${escapeHtml(o.customer_name || 'Unknown')}</h3>
-        <div style="font-size:0.85rem;margin-bottom:10px;">
-          <div>${escapeHtml(o.customer_phone || 'no phone on file')}</div>
-          <div><strong>Collect:</strong> ${escapeHtml(dayLabel(o.collection_date))}${o.collection_time ? ' · ' + escapeHtml(o.collection_time) : ''}</div>
-          <div style="color:var(--ink-soft);">Taken by ${escapeHtml(o.taken_by || '-')} on ${escapeHtml(formatDateTime(o.created_at))}</div>
+        <h3>Pre-order #${escapeHtml(String(o.id))}</h3>
+        <div style="font-size:0.88rem;margin-bottom:10px;">
+          <div style="font-weight:700;font-size:1rem;">${escapeHtml(o.customer_name || 'Unknown customer')}</div>
+          <div>${o.customer_phone ? `<a href="tel:${escapeHtml(o.customer_phone)}" style="color:var(--blue);">${escapeHtml(o.customer_phone)}</a>` : 'no phone on file'}</div>
+          <div style="color:var(--ink-soft);font-size:0.8rem;">Taken by ${escapeHtml(o.taken_by || '-')} on ${escapeHtml(formatDateTime(o.created_at))}</div>
+          <div style="margin-top:6px;"><strong>Collection:</strong> ${escapeHtml(dayLabel(o.collection_date))}${o.collection_time ? ' · ' + escapeHtml(o.collection_time) : ''}</div>
           <div style="margin-top:6px;">
-            <span class="badge ${STATUS_BADGE[o.status] || 'muted'}">${escapeHtml(STATUS_LABEL[o.status] || o.status)}</span>
+            ${statusBadge(o)}
             ${isOpenOrder(o) && o.collection_date < todayISO() ? '<span class="badge danger">overdue</span>' : ''}
           </div>
         </div>
@@ -430,78 +660,71 @@
         <div class="kv"><span>Paid in advance</span><span>${escapeHtml(fmt(o.amount_paid))}</span></div>
         ${o.status === 'collected'
           ? `<div class="kv" style="font-weight:700;color:var(--green);"><span>Settled</span><span>on the bill</span></div>`
-          : `<div class="kv" style="font-weight:700;color:${o.status === 'cancelled' ? 'var(--ink-soft)' : moneyColor(o)};"><span>${o.status === 'cancelled' ? 'Was outstanding' : 'Balance'}</span><span>${escapeHtml(fmt(o.balance))}</span></div>`}
+          : `<div class="kv" style="font-weight:700;color:${o.balance > 0 ? 'var(--red)' : 'var(--green)'};"><span>${o.status === 'cancelled' ? 'Was outstanding' : 'Balance'}</span><span>${escapeHtml(fmt(o.balance))}</span></div>`}
         ${o.status === 'cancelled'
-          ? `<div class="kv" style="font-weight:700;color:${moneyColor(o)};"><span>On cancelling</span><span>${escapeHtml(depositOutcomeText(o))}</span></div>`
+          ? `<div class="kv" style="${o.amount_paid > 0 && !o.deposit_outcome ? 'font-weight:700;color:var(--red);' : ''}"><span>Deposit on cancelling</span>
+              <span>${escapeHtml(depositOutcomeText(o))}${o.deposit_settled_at ? `<br><small style="color:var(--ink-soft);">${escapeHtml(formatDateTime(o.deposit_settled_at))}</small>` : ''}</span></div>`
           : ''}
         ${o.notes ? `<div class="po-note">${escapeHtml(o.notes)}</div>` : ''}
-        <div style="margin-top:12px;font-size:0.78rem;font-weight:700;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.06em;">Payments</div>
+        <div style="margin-top:14px;font-size:0.78rem;font-weight:700;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.06em;">Payments taken before collection</div>
         ${payments}
-        ${o.bill ? `<div style="margin-top:10px;font-size:0.82rem;color:var(--ink-soft);">
-            Billed as token #${escapeHtml(String(o.bill.token_number).padStart(3, '0'))} · ${escapeHtml(fmt(o.bill.total))}
+        ${o.bill ? `<div class="info-box" style="margin-top:12px;">
+            Billed as token #${escapeHtml(String(o.bill.token_number).padStart(3, '0'))} on ${escapeHtml(formatDateTime(o.bill.created_at))} ·
+            ${escapeHtml(fmt(o.bill.total))} · ${escapeHtml(methodLabel(o.bill.payment_method))}
           </div>
-          <button class="btn btn-outline" style="margin-top:8px;" onclick="viewBillReceipt(${o.bill.id}, ${o.bill.token_number})">Show receipt</button>` : ''}
+          <button class="btn btn-outline" onclick="viewBillReceipt(${o.bill.id}, ${o.bill.token_number})">Receipt</button>` : ''}
         ${isOpenOrder(o) ? `
           <div class="btn-row" style="margin-top:14px;">
             ${o.status === 'taken'
-              ? `<button class="btn btn-success" onclick="setStatus('ready', this)">Mark ready</button>`
-              : `<button class="btn btn-outline" onclick="setStatus('taken', this)">Back to to-make</button>`}
-            <button class="btn btn-primary" onclick="openCollect()">Collect</button>
+              ? `<button class="btn btn-success" onclick="setStatus(${o.id}, 'ready', this)">Mark ready</button>`
+              : `<button class="btn btn-outline" onclick="setStatus(${o.id}, 'taken', this)">Back to to-make</button>`}
+            <button class="btn btn-primary" onclick="openCollect(${o.id}, this)">Collect${o.balance > 0 ? ' · ' + escapeHtml(fmt(o.balance)) : ''}</button>
           </div>
           <div class="btn-row" style="margin-top:8px;">
             <button class="btn btn-outline" onclick="openPayment()">Take payment</button>
-            <button class="btn btn-outline" onclick="openEdit()">Edit</button>
+            <button class="btn btn-outline" onclick="openEdit(${o.id}, this)">Edit</button>
           </div>
-          ${isAdmin() ? `<button class="btn btn-danger" style="margin-top:8px;" onclick="cancelOrder(this)">Cancel this order</button>` : ''}
+          ${isAdmin() ? `<button class="btn btn-danger" style="margin-top:8px;" onclick="cancelOrder()">Cancel this order</button>` : ''}
         ` : `
-          <div style="margin-top:14px;font-size:0.82rem;color:var(--ink-soft);">
-            ${o.status === 'collected'
-              ? 'Collected and billed — this order is closed and read-only.'
-              : 'Cancelled — this order is closed and read-only.'}
-          </div>`}
+          <div class="po-readonly" style="margin-top:14px;">This order is ${escapeHtml(STATUS_LABEL[o.status] || o.status)}: it is read-only and cannot be edited, paid or collected.</div>`}
         <button class="btn btn-outline" style="margin-top:10px;" onclick="closeSheet('detail-sheet')">Close</button>`;
     }
 
-    async function refreshAll() {
-      await Promise.all([loadSummary(), loadOrders()]);
-    }
-
-    // ===== Ready / back ===================================================
-    async function setStatus(status, btn) {
-      if (!detailOrder) return;
-      const id = detailOrder.id;
+    // ===== Ready / back to to-make =======================================
+    async function setStatus(id, status, btn) {
       await withBusy(btn, async () => {
-        detailOrder = await api(`/api/preorders/${id}/status`, { method: 'POST', body: { status } });
-        toast(status === 'ready' ? 'Marked ready' : 'Back to to-make');
-        renderDetail();
+        const updated = await api(`/api/preorders/${id}/status`, { method: 'POST', body: { status } });
+        toast(status === 'ready' ? 'Marked ready for collection' : 'Moved back to to-make');
+        if (detailOrder && detailOrder.id === id) { detailOrder = updated; renderDetail(); }
         await refreshAll();
       }, 'Saving…');
     }
 
     // ===== Cancel (admin) =================================================
-    // An order with money on it cannot be cancelled without deciding what
-    // happens to the money (refund how, or keep) — the server refuses a cancel
-    // that does not say, so the sheet asks first.
+    // Cancelling an order that has money on it means deciding, there and then,
+    // what happens to that money: refund it (and how), or keep it. The server
+    // refuses a cancel that does not say, so the choice is asked up front
+    // rather than discovered from an error. An order with nothing paid just
+    // needs the reason.
     function cancelOrder() {
       const o = detailOrder;
-      if (!o) return;
-      const paid = Number(o.amount_paid || 0);
-      $('cn-title').textContent = `Cancel #${o.id}`;
-      $('cn-info').innerHTML = `${escapeHtml(o.customer_name || 'Customer')} · order ${escapeHtml(fmt(o.total))} · paid <strong>${escapeHtml(fmt(paid))}</strong>`;
+      if (!o) { toast('Refresh the list and try again', 'error'); return; }
+      cancelPaid = Number(o.amount_paid || 0);
+      $('cn-title').textContent = `Cancel pre-order #${o.id}`;
+      $('cn-info').innerHTML = `<strong>${escapeHtml(o.customer_name || 'Customer')}</strong> ·
+        ${escapeHtml(dayLabel(o.collection_date))} · order ${escapeHtml(fmt(o.total))} · paid ${escapeHtml(fmt(cancelPaid))}`;
       $('cn-reason').value = '';
-      $('cn-deposit').value = '';
-      $('cn-deposit-label').textContent = `Deposit of ${fmt(paid)} — what happens to it?`;
-      $('cn-deposit-wrap').style.display = paid > 0 ? '' : 'none';
-      syncCancelHint();
+      $('cn-paid').textContent = fmt(cancelPaid);
+      $('cn-deposit-wrap').style.display = cancelPaid > 0 ? '' : 'none';
+      $('cn-action-refund').checked = false;
+      $('cn-action-keep').checked = false;
+      $('cn-refund-method').value = 'cash';
+      syncCancelChoice();
       openSheet('cancel-sheet');
     }
 
-    function syncCancelHint() {
-      const v = $('cn-deposit').value;
-      $('cn-hint').textContent = v === 'refund:cash' ? 'Comes out of the drawer for this shift. Not an expense.'
-        : v.startsWith('refund:') ? 'Paid back outside the drawer.'
-        : v === 'keep' ? 'Recorded as today’s income. No money moves.'
-        : '';
+    function syncCancelChoice() {
+      $('cn-refund-wrap').style.display = $('cn-action-refund').checked ? '' : 'none';
     }
 
     async function submitCancel(btn) {
@@ -509,20 +732,22 @@
       if (!o) return;
       const id = o.id;
       const body = { reason: $('cn-reason').value.trim() };
-      if (Number(o.amount_paid || 0) > 0) {
-        const v = $('cn-deposit').value;
-        if (!v) { toast('Choose what happens to the deposit', 'error'); return; }
-        if (v === 'keep') body.deposit_action = 'keep';
-        else { body.deposit_action = 'refund'; body.refund_method = v.split(':')[1]; }
+      if (cancelPaid > 0) {
+        const picked = document.querySelector('input[name="cn-action"]:checked');
+        if (!picked) { toast('Choose whether the deposit is refunded or kept', 'error'); return; }
+        body.deposit_action = picked.value;
+        if (picked.value === 'refund') body.refund_method = $('cn-refund-method').value;
       }
       await withBusy(btn, async () => {
         const res = await api(`/api/preorders/${id}/cancel`, { method: 'POST', body });
         const s = res.deposit_settled;
-        toast(!s ? 'Cancelled'
-          : s.outcome === 'refunded' ? `Cancelled — refund ${fmt(s.amount)} (${methodLabel(res.deposit_refund_method)})`
-          : `Cancelled — ${fmt(s.amount)} kept as income`);
+        toast(!s ? 'Order cancelled'
+          : s.outcome === 'refunded'
+            ? `Cancelled — refund ${fmt(s.amount)} to the customer (${methodLabel(res.deposit_refund_method)})`
+            : `Cancelled — ${fmt(s.amount)} deposit kept and recorded as income`);
         closeSheet('cancel-sheet');
-        closeSheet('detail-sheet');
+        detailOrder = res;
+        renderDetail();
         await refreshAll();
       }, 'Cancelling…');
     }
@@ -530,7 +755,7 @@
     async function deletePayment(paymentId, btn) {
       if (!detailOrder) return;
       const id = detailOrder.id;
-      if (!confirm('Delete this payment from the record?')) return;
+      if (!confirm('Delete this payment?\nIt will disappear from the deposits on record.')) return;
       await withBusy(btn, async () => {
         detailOrder = await api(`/api/preorders/${id}/payments/${paymentId}`, { method: 'DELETE' });
         toast('Payment deleted');
@@ -542,10 +767,13 @@
     // ===== Take a payment =================================================
     function openPayment() {
       const o = detailOrder;
-      if (!o) return;
+      if (!o) { toast('Refresh the list and try again', 'error'); return; }
       $('py-id').value = String(o.id);
-      $('py-info').innerHTML = `${escapeHtml(o.customer_name || 'Customer')} · order ${escapeHtml(fmt(o.total))} · balance <strong>${escapeHtml(fmt(o.balance))}</strong>`;
+      $('py-info').innerHTML = `<strong>${escapeHtml(o.customer_name || 'Customer')}</strong> ·
+        order ${escapeHtml(fmt(o.total))} · paid ${escapeHtml(fmt(o.amount_paid))} ·
+        <strong>balance ${escapeHtml(fmt(o.balance))}</strong>`;
       $('py-amount').value = o.balance > 0 ? o.balance.toFixed(2) : '';
+      $('py-amount').max = o.balance;
       $('py-method').value = 'cash';
       $('py-date').value = todayISO();
       openSheet('pay-sheet');
@@ -562,14 +790,22 @@
         });
         toast(`${fmt(amount)} recorded`);
         closeSheet('pay-sheet');
-        detailOrder = await api(`/api/preorders/${id}`);
-        renderDetail();
-        // The customer's proof of payment, already queued on the shop printer
-        // by the server; shown here with the same Print button as a receipt.
-        // No logo — a logo-topped slip would pass for a sales receipt.
+        // The POST answers with the whole order, so the detail sheet behind
+        // can be redrawn without another round trip.
+        if (res && res.id) { detailOrder = res; renderDetail(); }
+        // The customer's proof of payment. The server has already queued it on
+        // the shop printer; this shows it, with the same print button as a
+        // receipt for printing from the phone. No logo: the slip names the
+        // shop in text, and a logo-topped slip would pass for a receipt.
         if (res && res.slip_text) {
-          showReceipt(null, `${fmt(amount)} taken · balance ${fmt(res.balance)}`, res.slip_text, '',
-            { title: `Deposit slip · #${id}`, noLogo: true });
+          showReceipt({
+            title: 'Deposit slip',
+            badge: `Pre-order #${id}`,
+            headline: `${fmt(amount)} taken · balance ${fmt(res.balance)}`,
+            receipt: res.slip_text,
+            kitchen: '',
+            noLogo: true,
+          });
         }
         await refreshAll();
       }, 'Saving…');
@@ -581,24 +817,44 @@
       return Number.isFinite(r) && r > 0 ? r : 0;
     }
 
-    function openCollect() {
-      if (!detailOrder) return;
-      collectOrder = detailOrder;
-      $('cl-title').textContent = `Collect #${collectOrder.id}`;
-      $('cl-body').innerHTML = `
-        <div style="font-size:0.85rem;margin-bottom:10px;">
-          <strong>${escapeHtml(collectOrder.customer_name || 'Customer')}</strong>
-          ${collectOrder.customer_phone ? ' · ' + escapeHtml(collectOrder.customer_phone) : ''}
-        </div>`;
-      $('cl-discount').value = '0';
-      $('cl-method').value = 'cash';
-      $('cl-cash').value = '';
-      recalcCollect();
-      openSheet('collect-sheet');
+    // Always re-read the order before billing: the list (or the detail sheet)
+    // may be minutes old, and another till may have taken a payment or
+    // collected it since. Charging from a stale deposit figure is the one
+    // mistake this screen must not make.
+    async function openCollect(id, btn) {
+      await withBusy(btn, async () => {
+        let o;
+        try {
+          o = await api(`/api/preorders/${id}`);
+        } catch (err) {
+          toast((err && err.message) || 'Could not load the order', 'error');
+          return;
+        }
+        if (!isOpenOrder(o)) {
+          toast(`This order is ${STATUS_LABEL[o.status] || o.status} and cannot be collected`, 'error');
+          await refreshAll();
+          await refreshDetailIf(id);
+          return;
+        }
+        collectOrder = o;
+        $('cl-title').textContent = `Collect #${o.id} — ${o.customer_name || 'Customer'}`;
+        $('cl-body').innerHTML = `
+          <div style="font-size:0.85rem;margin-bottom:6px;">
+            <strong>${escapeHtml(o.customer_name || 'Customer')}</strong>
+            ${o.customer_phone ? ' · ' + escapeHtml(o.customer_phone) : ''}
+            · ${escapeHtml(dayLabel(o.collection_date))}
+          </div>
+          <div class="po-lines" style="margin-bottom:12px;">${cardLines(o.items)}</div>`;
+        $('cl-discount').value = '0';
+        $('cl-method').value = 'cash';
+        $('cl-cash').value = '';
+        recalcCollect();
+        openSheet('collect-sheet');
+      });
     }
 
-    // Mirrors the server's arithmetic so the cashier charges the right amount.
-    // The server stays the authority.
+    // A preview of the same arithmetic the server does. The server is the
+    // authority; this only has to make the cashier charge the right amount.
     function recalcCollect() {
       if (!collectOrder) return;
       const discount = Math.max(0, parseFloat($('cl-discount').value) || 0);
@@ -616,19 +872,19 @@
       const change = (method === 'cash' && Number.isFinite(cash)) ? Math.round((cash - toCollect) * 100) / 100 : null;
 
       $('cl-summary').innerHTML = `
-        <div class="charge-box">
+        <div class="charge-box ${toCollect > 0 ? 'due' : ''}">
           <div class="lbl">Charge now</div>
           <div class="amt">${escapeHtml(fmt(toCollect))}</div>
-          ${deposit > 0 ? `<div class="sub">not ${escapeHtml(fmt(billTotal))} — ${escapeHtml(fmt(deposit))} already paid</div>` : ''}
+          ${deposit > 0 ? `<div class="sub">not ${escapeHtml(fmt(billTotal))} — ${escapeHtml(fmt(deposit))} is already paid</div>` : ''}
           ${change === null ? '' : (change < 0
-            ? `<div class="sub" style="color:var(--red);font-weight:700;">${escapeHtml(fmt(-change))} short</div>`
-            : `<div class="sub">Change due <strong>${escapeHtml(fmt(change))}</strong></div>`)}
+            ? `<div class="sub" style="color:var(--red);font-weight:700;margin-top:4px;">${escapeHtml(fmt(-change))} short</div>`
+            : `<div class="sub" style="margin-top:4px;">Change due <strong>${escapeHtml(fmt(change))}</strong></div>`)}
         </div>
         <div class="kv"><span>Order total</span><span>${escapeHtml(fmt(collectOrder.total))}</span></div>
         ${discount > 0 ? `<div class="kv"><span>Discount</span><span>-${escapeHtml(fmt(discount))}</span></div>` : ''}
         ${rate > 0 ? `<div class="kv"><span>Tax (${escapeHtml(String(rate))}%)</span><span>${escapeHtml(fmt(tax))}</span></div>` : ''}
         <div class="kv" style="font-weight:700;"><span>Bill total</span><span>${escapeHtml(fmt(billTotal))}</span></div>
-        <div class="kv" style="color:var(--green);"><span>Paid in advance</span><span>-${escapeHtml(fmt(deposit))}</span></div>`;
+        <div class="kv" style="color:var(--green);margin-bottom:12px;"><span>Paid in advance</span><span>-${escapeHtml(fmt(deposit))}</span></div>`;
     }
 
     async function submitCollect(btn) {
@@ -645,7 +901,8 @@
         try {
           res = await api(`/api/preorders/${id}/collect`, { method: 'POST', body });
         } catch (err) {
-          // 409: already collected. The bill exists — say so, don't invite a retry.
+          // 409: it has already been collected. The bill exists, so say so and
+          // refresh rather than inviting a second attempt.
           if (err && err.data && err.data.already_collected) {
             toast(err.message, 'error');
             closeSheet('collect-sheet');
@@ -658,23 +915,30 @@
         closeSheet('collect-sheet');
         closeSheet('detail-sheet');
         const changeBit = (res.change_due === null || res.change_due === undefined) ? '' : ` · change ${fmt(res.change_due)}`;
-        showReceipt(res.bill ? res.bill.token_number : null, `Charged ${fmt(res.cash_to_collect)}${changeBit}`, res.receipt_text || '', res.kitchen_text || '');
-        toast(res.replayed ? 'Already billed earlier' : 'Collected and billed');
+        showReceipt({
+          token: res.bill ? res.bill.token_number : null,
+          headline: `Charged ${fmt(res.cash_to_collect)}${changeBit}`,
+          receipt: res.receipt_text || '',
+          kitchen: res.kitchen_text || '',
+        });
+        toast(res.replayed ? 'Already billed earlier — showing that bill' : 'Collected and billed');
         await refreshAll();
       }, 'Billing…');
     }
 
     // ===== Receipt ========================================================
-    // opts.title replaces the token heading and opts.noLogo keeps the logo off
-    // the printout — both for the deposit slip.
-    function showReceipt(token, headline, receipt, kitchen, opts) {
-      opts = opts || {};
-      $('rc-title').textContent = opts.title || (token == null ? 'Receipt' : `Token #${String(token).padStart(3, '0')}`);
-      $('rc-headline').textContent = headline || '';
-      $('rc-text').textContent = receipt || '';
-      lastReceiptText = receipt || '';
-      lastKitchenText = kitchen || '';
-      lastNoLogo = !!opts.noLogo;
+    // Also shows a deposit slip: o.title / o.badge replace "Receipt" / the
+    // token, and o.noLogo keeps the logo off both the screen and the printout.
+    function showReceipt(o) {
+      $('rc-title').textContent = o.title || 'Receipt';
+      $('rc-logo').style.display = o.noLogo ? 'none' : '';
+      $('rc-token').textContent = o.badge
+        || (o.token == null ? 'Receipt' : `Token #${String(o.token).padStart(3, '0')}`);
+      $('rc-headline').textContent = o.headline || '';
+      $('rc-text').textContent = o.receipt || '';
+      lastReceiptText = o.receipt || '';
+      lastKitchenText = o.kitchen || '';
+      lastNoLogo = !!o.noLogo;
       openSheet('receipt-sheet');
     }
 
@@ -682,21 +946,26 @@
     // token is passed in where the caller already knows it.
     async function viewBillReceipt(billId, token) {
       try {
-        const res = await api(`/api/pos/bills/${billId}/receipt`);
-        showReceipt(token == null ? null : token, '', res.text || '', res.kitchen_text || '');
+        // print=0: opening the receipt to look at it must not reprint it at the
+        // counter (the owner may be looking from a phone, nowhere near the shop).
+        const res = await api(`/api/pos/bills/${billId}/receipt?print=0`);
+        showReceipt({ token: token == null ? null : token, headline: '', receipt: res.text || '', kitchen: res.kitchen_text || '' });
       } catch (err) {
-        toast(err.message || 'Could not load the receipt', 'error');
+        toast((err && err.message) || 'Could not load the receipt', 'error');
       }
     }
 
-    // Same 58mm slip window the rest of the mobile UI prints with.
+    // Same 58mm slip as the till: logo on the customer copy only.
     function printSlip(which) {
       const text = which === 'kitchen' ? lastKitchenText : lastReceiptText;
       if (!text) { toast(`No ${which} copy available`, 'error'); return; }
       const w = window.open('', '_blank', 'width=350,height=700');
+      // A blocked pop-up returns null; without this check the tap does nothing
+      // and the console gets a TypeError nobody sees.
+      if (!w) { toast('Allow pop-ups for this site to print', 'error'); return; }
       const logoUrl = window.location.origin + '/public/img/kuki_logo.png';
-      const logo = which === 'kitchen' || lastNoLogo ? '' : `<img src="${logoUrl}">`;
-      w.document.write(`<html><head><style>@page{size:58mm auto;margin:0;}body{font-family:monospace;width:58mm;margin:0;}.slip{width:58mm;padding:0 0 2mm;text-align:center;}.slip img{max-width:45mm;max-height:22mm;display:block;margin:0 auto 2px;}pre{font-size:13px;font-weight:600;white-space:pre-wrap;text-align:left;padding:0 1mm;}</style></head><body><div class="slip">${logo}<pre>${escapeHtml(text)}</pre></div><script>window.addEventListener('load',()=>{window.addEventListener('afterprint',()=>setTimeout(()=>window.close(),200));window.print();});<\/script></body></html>`);
+      const logo = which === 'kitchen' || lastNoLogo ? '' : `<img src="${logoUrl}" alt="KUKI">`;
+      w.document.write(`<html><head><title></title><style>@page{size:58mm auto;margin:0;}html,body{margin:0;padding:0;width:58mm;font-family:'Consolas','Courier New',monospace;}.slip{width:58mm;padding:0 0 2mm;box-sizing:border-box;text-align:center;}.slip img{max-width:45mm;max-height:22mm;display:block;margin:0 auto 2px;}pre{font-family:inherit;font-size:13px;font-weight:600;line-height:1.15;margin:0;white-space:pre-wrap;text-align:left;padding:0 1mm;}</style></head><body><div class="slip">${logo}<pre>${escapeHtml(text)}</pre></div><script>window.addEventListener('load',()=>{window.addEventListener('afterprint',()=>setTimeout(()=>window.close(),200));window.print();});<\/script></body></html>`);
       w.document.close();
     }
 
@@ -708,40 +977,56 @@
       } catch {
         products = [];
       }
-      $('ed-product').innerHTML = '<option value="">Pick an item…</option>' +
+      $('ed-product').innerHTML = '<option value="">Pick a menu item…</option>' +
         products.map(p => `<option value="${escapeHtml(String(p.id))}">${escapeHtml(p.name)} — ${escapeHtml(fmt(p.discount_price == null ? p.selling_price : p.discount_price))}</option>`).join('');
     }
 
-    async function openEdit() {
-      const o = detailOrder;
-      if (!o) return;
-      if (!isOpenOrder(o)) { toast('This order is closed and cannot be edited', 'error'); return; }
-      await loadProducts();
-      $('ed-id').value = String(o.id);
-      $('ed-title').textContent = `Edit #${o.id}`;
-      $('ed-date').value = o.collection_date || '';
-      $('ed-time').value = o.collection_time || '';
-      $('ed-notes').value = o.notes || '';
-      editLines = (o.items || []).map(i => ({
-        product_id: i.product_id || null,
-        description: i.description || '',
-        quantity: i.quantity,
-        unit_price: i.unit_price,
-      }));
-      renderEditLines();
-      openSheet('edit-sheet');
+    // Re-read before editing, for the same reason as collecting: items is a
+    // full replace, so editing a stale copy would silently undo someone
+    // else's change, and the order may have been collected or cancelled since.
+    async function openEdit(id, btn) {
+      await withBusy(btn, async () => {
+        let o;
+        try {
+          o = await api(`/api/preorders/${id}`);
+        } catch (err) {
+          toast((err && err.message) || 'Could not load the order', 'error');
+          return;
+        }
+        if (!isOpenOrder(o)) {
+          toast(`This order is ${STATUS_LABEL[o.status] || o.status} and can no longer be changed`, 'error');
+          await refreshAll();
+          await refreshDetailIf(id);
+          return;
+        }
+        await loadProducts();
+        $('ed-id').value = String(o.id);
+        $('ed-title').textContent = `Edit pre-order #${o.id} — ${o.customer_name || ''}`;
+        $('ed-date').value = o.collection_date || '';
+        $('ed-time').value = o.collection_time || '';
+        $('ed-notes').value = o.notes || '';
+        editLines = (o.items || []).map(i => ({
+          product_id: i.product_id || null,
+          description: i.description || '',
+          quantity: i.quantity,
+          unit_price: i.unit_price,
+        }));
+        renderEditLines();
+        openSheet('edit-sheet');
+      });
     }
 
     function renderEditLines() {
       if (!editLines.length) {
-        $('ed-lines').innerHTML = '<div style="color:var(--red);font-size:0.82rem;">An order needs at least one line.</div>';
+        $('ed-lines').innerHTML = '<div style="color:var(--red);font-size:0.82rem;margin-bottom:8px;">An order needs at least one line.</div>';
       } else {
-        // Inputs write into editLines without a re-render, so the caret stays put.
+        // The inputs write straight into editLines and the rows are NOT
+        // re-rendered on keystroke, so typing never loses the caret.
         $('ed-lines').innerHTML = editLines.map((l, i) => `
           <div class="ed-line">
             <div class="field" style="margin-bottom:6px;">
-              <label>${l.product_id ? 'Menu item' : 'Custom line'}</label>
-              <input type="text" value="${escapeHtml(l.description)}" maxlength="500" placeholder="What was ordered"
+              <label><span class="badge ${l.product_id ? 'muted' : 'info'}">${l.product_id ? 'menu' : 'custom'}</span></label>
+              <input type="text" value="${escapeHtml(l.description)}" maxlength="500" placeholder="What the customer ordered"
                      oninput="onLineChange(${i}, 'description', this.value)">
             </div>
             <div class="row2">
@@ -752,7 +1037,7 @@
                 <input type="number" min="0" step="any" inputmode="decimal" value="${escapeHtml(String(l.unit_price))}"
                        oninput="onLineChange(${i}, 'unit_price', this.value)"></div>
             </div>
-            <button class="btn btn-danger btn-sm" style="margin-top:6px;" onclick="removeLine(${i})">Remove line</button>
+            <button class="btn btn-danger btn-sm" style="margin-top:6px;min-height:44px;" onclick="removeLine(${i})">Remove line</button>
           </div>`).join('');
       }
       updateEditTotal();
@@ -772,12 +1057,14 @@
       updateEditTotal();
     }
 
+    // Picking from the list adds the line straight away: on a phone a separate
+    // "Add" button after the picker is one more tap for nothing.
     function addProductLine(value) {
       const id = parseInt(value, 10);
       $('ed-product').value = '';
       if (!Number.isFinite(id)) return;
       const p = products.find(x => x.id === id);
-      if (!p) { toast('That item is no longer listed', 'error'); return; }
+      if (!p) { toast('That item is no longer on the list', 'error'); return; }
       editLines.push({
         product_id: p.id,
         description: p.name,
@@ -804,16 +1091,16 @@
       if (!editLines.length) { toast('An order needs at least one line', 'error'); return; }
       for (let i = 0; i < editLines.length; i++) {
         const l = editLines[i];
-        if (!Number.isInteger(l.quantity) || l.quantity < 1) { toast(`Line ${i + 1}: quantity must be 1 or more`, 'error'); return; }
+        if (!Number.isInteger(l.quantity) || l.quantity < 1) { toast(`Line ${i + 1}: quantity must be a whole number of 1 or more`, 'error'); return; }
         if (!Number.isFinite(l.unit_price) || l.unit_price < 0) { toast(`Line ${i + 1}: enter a price`, 'error'); return; }
         if (!l.product_id && !String(l.description).trim()) { toast(`Line ${i + 1}: a custom line needs a description`, 'error'); return; }
       }
-      // items is a FULL replace on the server, which is why the editor holds
-      // every line of the order.
       const body = {
         collection_date: date,
         collection_time: $('ed-time').value.trim(),
         notes: $('ed-notes').value,
+        // items is a FULL replace on the server, which is why the editor always
+        // holds every line of the order.
         items: editLines.map(l => ({
           product_id: l.product_id,
           description: String(l.description).trim(),
@@ -822,10 +1109,10 @@
         })),
       };
       await withBusy(btn, async () => {
-        detailOrder = await api(`/api/preorders/${id}`, { method: 'PUT', body });
+        const updated = await api(`/api/preorders/${id}`, { method: 'PUT', body });
         toast('Order updated');
         closeSheet('edit-sheet');
-        renderDetail();
+        if (detailOrder && detailOrder.id === id) { detailOrder = updated; renderDetail(); }
         await refreshAll();
       }, 'Saving…');
     }

@@ -7,6 +7,81 @@
   <title>KUKI · Stock</title>
   <link rel="icon" href="/public/img/kuki_logo.png">
   <link rel="stylesheet" href="/public/css/mobile.css">
+  <style>
+    .sec-head {
+      background: white; padding: 12px 14px 4px;
+      font-weight: 700; color: var(--ink-soft);
+      text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.72rem;
+      border-top: 8px solid var(--bg);
+    }
+    .sec-head .plain { text-transform: none; letter-spacing: 0; font-weight: 400; }
+    .sec-sub { background: white; padding: 0 14px 8px; font-size: 0.76rem; color: var(--ink-soft); line-height: 1.4; }
+    .toolbar {
+      /* Wraps rather than scrolls sideways: a scrolling strip cut "+ Category"
+         off at 360px and nothing said there was more to the right. */
+      display: flex; gap: 8px; flex-wrap: wrap;
+      padding: 10px 14px; background: white; border-bottom: 1px solid var(--line);
+    }
+    .toolbar .btn, .toolbar a.btn {
+      width: auto; flex: 0 0 auto; min-height: 44px; white-space: nowrap;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .btn-warn { background: #fbbf24; color: #1f2937; }
+    .filters input, .filters select { min-height: 44px; }
+
+    /* A row with the Daily sync box on its left. The box gets the full row
+       height and 48px of width, so it is a real tap target on a phone and a
+       tap on it never falls through to the row's own action. */
+    .srow { display: flex; align-items: stretch; padding: 0; }
+    .srow .row-main { flex: 1; min-width: 0; padding: 12px 14px 12px 0; }
+    .srow .row-main.no-sync { padding-left: 14px; }
+    .sync-cell {
+      width: 48px; flex: 0 0 48px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    }
+    .sync-cell input { width: 22px; height: 22px; accent-color: var(--green); margin: 0; }
+    .sync-cell small { font-size: 0.62rem; color: var(--ink-soft); line-height: 1; }
+    .sync-cell small.out { color: var(--red); }
+    .row-side { display: flex; align-items: center; padding-right: 10px; }
+    .row-side .btn { width: auto; min-width: 52px; min-height: 44px; padding: 8px 10px; }
+    .row-actions { display: flex; gap: 6px; margin-top: 8px; }
+    .row-actions .btn { flex: 1; min-height: 44px; padding: 8px 6px; font-size: 0.82rem; }
+
+    /* Daily sync group chips. */
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 14px 10px; background: white; align-items: center; }
+    .chips .lbl { font-size: 0.72rem; color: var(--ink-soft); width: 100%; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      min-height: 40px; padding: 6px 12px;
+      border-radius: 999px; border: 1.5px solid var(--line); background: white;
+      font-size: 0.82rem; color: var(--ink);
+    }
+    .chip input { width: 18px; height: 18px; margin: 0; accent-color: var(--green); }
+    .chip.on { background: var(--green-soft); border-color: var(--green); color: #166534; font-weight: 600; }
+    .chip.covered { opacity: 0.55; }
+    .tick-all {
+      display: flex; align-items: center; gap: 10px; min-height: 44px;
+      padding: 4px 14px; background: white; border-bottom: 1px solid var(--line);
+      font-size: 0.82rem; color: var(--ink-soft);
+    }
+    .tick-all input { width: 22px; height: 22px; margin: 0; accent-color: var(--green); }
+    .check-field { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 14px; font-size: 0.9rem; }
+    .check-field input { width: 22px; height: 22px; margin: 0; flex: 0 0 auto; accent-color: var(--green); }
+    .check-field small { display: block; color: var(--ink-soft); font-size: 0.76rem; margin-top: 2px; }
+
+    /* Mark as used */
+    .suggest { border: 1px solid var(--line); border-radius: 10px; margin: -6px 0 12px; max-height: 240px; overflow-y: auto; }
+    .suggest .s-opt { padding: 12px; border-bottom: 1px solid var(--line); min-height: 44px; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+    .suggest .s-opt:last-child { border-bottom: none; }
+    .suggest .s-opt:active { background: #f9fafb; }
+    .use-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .use-row .u-name { flex: 1; min-width: 0; }
+    .use-row input { width: 92px; min-height: 44px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; text-align: right; }
+    .use-row .u-x { width: 44px; height: 44px; border-radius: 10px; border: 1.5px solid var(--line); background: white; color: var(--red); font-size: 1.1rem; }
+    .preview { font-weight: 700; font-size: 0.9rem; margin-bottom: 10px; min-height: 1.2em; }
+    .preview.bad { color: var(--red); }
+    .help { color: var(--ink-soft); font-size: 0.76rem; margin-top: 4px; }
+  </style>
 </head>
 <body>
   <div class="topbar">
@@ -15,22 +90,42 @@
     <a href="/stock?desktop=1" class="right">Desktop</a>
   </div>
   <div class="filters">
-    <input type="text" id="s-search" placeholder="Search stock items…">
+    <input type="search" id="s-search" placeholder="Search stock items…">
     <select id="s-cat"><option value="">All categories</option></select>
   </div>
+  <!-- Mark as used is open to everyone (POST /api/stock/usage is not adminOnly).
+       The rest are admin actions, rendered for admins only by renderToolbar(). -->
+  <div class="toolbar">
+    <button class="btn btn-warn btn-sm" onclick="openUsage()">Mark as used</button>
+    <!-- The Daily sync ticks are locked until an admin unlocks them here,
+         so a stray tap on a row cannot add or drop something from the count. -->
+    <button class="btn btn-outline btn-sm" id="sync-lock-btn" style="display:none;" onclick="toggleSyncEdit()"></button>
+    <button class="btn btn-outline btn-sm" id="add-cat-btn" style="display:none;" onclick="openAddCategory()">+ Category</button>
+    <a class="btn btn-outline btn-sm" id="history-link" style="display:none;" href="/m/history">Stock history</a>
+  </div>
+
   <!-- Disposal requests: filled by renderDisposals(), hidden when empty. -->
   <div id="disposal-section" style="display:none;">
-    <div style="background:white;padding:12px 14px 4px;font-weight:700;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.1em;font-size:0.72rem;">Disposal Requests <span id="disposal-count" style="text-transform:none;letter-spacing:0;"></span></div>
+    <div class="sec-head" style="border-top:none;">Disposal Requests <span id="disposal-count" class="plain"></span></div>
+    <div class="sec-sub" id="disposal-subtitle"></div>
     <div id="disposal-list"></div>
   </div>
-  <div style="background:white;padding:12px 14px 4px;font-weight:700;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.1em;font-size:0.72rem;border-top:8px solid var(--bg);">Stock Items</div>
+
+  <div class="sec-head">Stock Items</div>
+  <div class="sec-sub">Ingredients, packing and anything else counted separately from your products.</div>
+  <div class="sec-sub" id="sync-help-items">Tick <strong>Daily sync</strong> (the box on the left) for what has to be counted before the cash drawer closes — a whole group below (items added to it later are included), or single items. Only items with stock above 0 are asked for. The ticks are locked so they cannot be changed by accident: an admin taps <strong>&#128274; Edit daily sync</strong> (above) to change them.</div>
+  <div class="chips" id="sync-groups-items"></div>
+  <label class="tick-all"><input type="checkbox" id="sync-all-items" onchange="tickAllShown('ingredient', this)"><span id="sync-all-items-text"></span></label>
   <div id="stock-list"><div class="empty">Loading…</div></div>
 
   <div id="tracked-section" style="display:none;">
-    <div style="background:white;padding:12px 14px 4px;font-weight:700;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.1em;font-size:0.72rem;border-top:8px solid var(--bg);">Tracked Products <span style="text-transform:none;letter-spacing:0;font-weight:400;">(from product list)</span></div>
-    <div style="padding:8px 14px;background:white;border-bottom:1px solid var(--line);">
-      <select id="prod-cat-filter" onchange="renderTracked()" style="width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:white;"><option value="">All product categories</option></select>
+    <div class="sec-head">Tracked Products <span class="plain">(from product list)</span></div>
+    <div class="sec-sub">Every change goes through Adjust stock and shows in Stock History.</div>
+    <div style="padding:0 14px 8px;background:white;">
+      <select id="prod-cat-filter" onchange="renderTracked()" style="width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:white;"><option value="">All product categories</option></select>
     </div>
+    <div class="chips" id="sync-groups-products"></div>
+    <label class="tick-all"><input type="checkbox" id="sync-all-products" onchange="tickAllShown('product', this)"><span id="sync-all-products-text"></span></label>
     <div id="tracked-list"></div>
   </div>
 
@@ -38,8 +133,9 @@
   <div id="holds-section">
     <div style="background:white;padding:12px 14px 4px;border-top:8px solid var(--bg);display:flex;align-items:center;justify-content:space-between;gap:8px;">
       <span style="font-weight:700;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.1em;font-size:0.72rem;">Held Stock</span>
-      <button class="btn btn-outline btn-sm" id="holds-refresh" style="width:auto;flex:0 0 auto;" onclick="refreshHolds(this)">Refresh</button>
+      <button class="btn btn-outline btn-sm" id="holds-refresh" style="width:auto;flex:0 0 auto;min-height:44px;" onclick="refreshHolds(this)">Refresh</button>
     </div>
+    <div class="sec-sub" style="padding-top:2px;">Reserved by open carts. Holds never expire, so release a stranded one to put the stock back on sale.</div>
     <div id="holds-note" style="background:white;padding:2px 14px 10px;font-size:0.76rem;color:var(--ink-soft);border-bottom:1px solid var(--line);"></div>
     <!-- Admin cleanup control (the bulk "unreported holds" release), filled by
          renderUnreportedControl(). Left empty for cashiers, so the section looks
@@ -64,11 +160,11 @@
           <option value="waste">Waste — removes</option>
           <option value="count">Count — sets to what you counted</option>
         </select>
-        <div id="adj-help" style="color:var(--ink-soft);font-size:0.76rem;margin-top:4px;"></div>
+        <div id="adj-help" class="help"></div>
       </div>
       <div class="field"><label id="adj-qty-label">How many?</label><input type="number" id="adj-qty" min="0" step="1" inputmode="numeric" oninput="updateAdjustPreview()"></div>
       <div class="field"><label id="adj-reason-label">Reason</label><input type="text" id="adj-reason"></div>
-      <div id="adj-preview" style="font-weight:700;font-size:0.9rem;margin-bottom:8px;"></div>
+      <div id="adj-preview" class="preview"></div>
       <div class="btn-row">
         <button class="btn btn-outline" onclick="closeSheet('adj-sheet')">Cancel</button>
         <button class="btn btn-primary" onclick="saveAdjust(this)">Save</button>
@@ -82,13 +178,72 @@
       <div class="sheet-handle"></div>
       <h3 id="dsp-title">Report waste</h3>
       <input type="hidden" id="dsp-kind"><input type="hidden" id="dsp-id">
-      <div style="color:var(--ink-soft);font-size:0.78rem;margin-bottom:10px;">Thrown away, expired, damaged or dropped. An admin approves it before it comes off the stock count; until then it is set aside so it cannot be sold.</div>
+      <div style="color:var(--ink-soft);font-size:0.78rem;margin-bottom:10px;">Thrown away, expired, damaged or dropped. An admin approves it before it comes off the stock count. Until then the quantity is set aside so it cannot be sold.</div>
       <div style="font-size:0.9rem;margin-bottom:10px;">On hand now: <strong id="dsp-onhand">0</strong></div>
-      <div class="field"><label>How many were thrown away?</label><input type="number" id="dsp-qty" min="0" step="1" inputmode="decimal"></div>
-      <div class="field"><label>Reason (required)</label><input type="text" id="dsp-reason" maxlength="500" placeholder="e.g., expired, dropped"></div>
+      <div class="field"><label>How many were thrown away? <span id="dsp-unit" style="text-transform:none;"></span></label><input type="number" id="dsp-qty" min="0" step="1" inputmode="decimal"></div>
+      <div class="field"><label>Reason (required)</label><input type="text" id="dsp-reason" maxlength="500" placeholder="e.g., expired, dropped, damaged"></div>
       <div class="btn-row">
         <button class="btn btn-outline" onclick="closeSheet('dsp-sheet')">Cancel</button>
         <button class="btn btn-danger" onclick="submitDisposal(this)">Send for approval</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / remove stock on one item (the desktop "+/-" dialog). -->
+  <div class="sheet" id="txn-sheet" onclick="if(event.target===this)closeSheet('txn-sheet')">
+    <div class="sheet-inner">
+      <div class="sheet-handle"></div>
+      <h3 id="txn-title">Add / remove stock</h3>
+      <input type="hidden" id="txn-item-id">
+      <div style="font-size:0.9rem;margin-bottom:10px;">On hand now: <strong id="txn-current-qty"></strong></div>
+      <!-- The type decides the direction; the quantity is always a plain,
+           positive amount (or, for Count, the figure you counted). -->
+      <div class="field">
+        <label>Type</label>
+        <select id="txn-type" onchange="onTxnTypeChange()">
+          <option value="purchase">Purchase — adds to stock</option>
+          <option value="usage">Used — removes from stock</option>
+          <option value="waste">Waste — removes from stock</option>
+          <option value="adjustment">Count — sets stock to what you counted</option>
+        </select>
+        <div id="txn-help" class="help"></div>
+      </div>
+      <div class="field"><label id="txn-qty-label">Quantity</label><input type="number" id="txn-qty" min="0" step="any" inputmode="decimal" oninput="updateTxnPreview()"></div>
+      <div class="field"><label>Reference / note</label><input type="text" id="txn-ref"></div>
+      <div id="txn-preview" class="preview"></div>
+      <div class="btn-row">
+        <button class="btn btn-outline" onclick="closeSheet('txn-sheet')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveTransaction(this)">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mark stock as used: several items at once, one purpose. -->
+  <div class="sheet" id="usage-sheet" onclick="if(event.target===this)closeSheet('usage-sheet')">
+    <div class="sheet-inner">
+      <div class="sheet-handle"></div>
+      <h3>Mark stock as used</h3>
+      <div class="field"><label>Purpose / reason</label><input type="text" id="usage-purpose" placeholder="e.g., Making cakes, Packing orders, Daily baking…"></div>
+      <div class="field"><label>Add an item</label><input type="search" id="usage-item-search" placeholder="Search item to add…" autocomplete="off"></div>
+      <div id="usage-item-suggestions" class="suggest" style="display:none;"></div>
+      <div id="usage-items-body"></div>
+      <div id="usage-empty" class="empty" style="padding:16px 0;">Search and add items above</div>
+      <div class="btn-row" style="margin-top:12px;">
+        <button class="btn btn-outline" onclick="closeSheet('usage-sheet')">Close</button>
+        <button class="btn btn-warn" id="usage-submit-btn" onclick="submitUsage(this)" disabled>Confirm usage</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New stock category -->
+  <div class="sheet" id="cat-sheet" onclick="if(event.target===this)closeSheet('cat-sheet')">
+    <div class="sheet-inner">
+      <div class="sheet-handle"></div>
+      <h3>Add category</h3>
+      <div class="field"><label>Category name</label><input type="text" id="new-category-name" placeholder="Category name"></div>
+      <div class="btn-row">
+        <button class="btn btn-outline" onclick="closeSheet('cat-sheet')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveCategory(this)">Save</button>
       </div>
     </div>
   </div>
@@ -103,35 +258,48 @@
       <input type="hidden" id="s-id">
       <div class="field"><label>Name</label><input type="text" id="s-name"></div>
       <div class="field"><label>Category</label><select id="s-cat-sel"></select></div>
-      <div class="field"><label>Unit (kg, L, pcs)</label><input type="text" id="s-unit"></div>
+      <div class="field"><label>Unit (kg, g, pcs, liters)</label><input type="text" id="s-unit" placeholder="pcs"></div>
       <!-- Editable only for a NEW item (its opening quantity). Saving an existing
            item never changes its quantity — the server ignores it — so the box
            is locked then and the movement form below is the way to change it. -->
       <div class="field"><label id="s-qty-label">Opening quantity</label><input type="number" id="s-qty" min="0" step="any" inputmode="decimal"></div>
       <div class="field"><label>Cost per unit (Rs.)</label><input type="number" id="s-cost" min="0" step="any" inputmode="decimal"></div>
       <div class="field"><label>Reorder level</label><input type="number" id="s-reorder" min="0" step="any" inputmode="decimal"></div>
+      <!-- PUT /api/stock/items/:id writes expiry_date every time (blank = none),
+           so the date has to be in the form or every save from the phone would
+           wipe it. -->
+      <div class="field"><label>Expiry date</label><input type="date" id="s-expiry"></div>
+      <label class="check-field">
+        <input type="checkbox" id="s-daily-sync">
+        <span>Count in the daily stock sync
+          <small>Asked for before the cash drawer closes, whenever it has stock above 0.</small></span>
+      </label>
       <div class="btn-row">
         <button class="btn btn-outline" onclick="closeSheet('stock-sheet')">Cancel</button>
         <button class="btn btn-primary" onclick="saveItem(this)">Save</button>
       </div>
       <button class="btn btn-danger" id="s-delete" style="display:none;margin-top:8px;" onclick="deleteStockItem(this)">Delete this stock item</button>
-      <hr style="margin:18px 0;border:none;border-top:1px solid var(--line);">
-      <h3 style="font-size:0.95rem;">Quick stock movement</h3>
-      <!-- The type decides the direction; the quantity is always a plain amount
-           (or, for Count, the figure counted). -->
-      <div class="field">
-        <label>Type</label>
-        <select id="tx-type" onchange="onTxTypeChange()">
-          <option value="purchase">Purchase — adds to stock</option>
-          <option value="usage">Used — removes from stock</option>
-          <option value="waste">Waste — removes from stock</option>
-          <option value="adjustment">Count — sets stock to what you counted</option>
-        </select>
-        <div id="tx-help" style="color:var(--ink-soft);font-size:0.76rem;margin-top:4px;"></div>
+      <!-- Only for an item that exists: a movement needs an item to move. -->
+      <div id="s-movement">
+        <hr style="margin:18px 0;border:none;border-top:1px solid var(--line);">
+        <h3 style="font-size:0.95rem;">Quick stock movement</h3>
+        <!-- The type decides the direction; the quantity is always a plain amount
+             (or, for Count, the figure counted). -->
+        <div class="field">
+          <label>Type</label>
+          <select id="tx-type" onchange="onTxTypeChange()">
+            <option value="purchase">Purchase — adds to stock</option>
+            <option value="usage">Used — removes from stock</option>
+            <option value="waste">Waste — removes from stock</option>
+            <option value="adjustment">Count — sets stock to what you counted</option>
+          </select>
+          <div id="tx-help" class="help"></div>
+        </div>
+        <div class="field"><label id="tx-qty-label">Quantity</label><input type="number" id="tx-qty" min="0" step="any" inputmode="decimal" oninput="updateTxPreview()"></div>
+        <div class="field"><label>Reference (optional)</label><input type="text" id="tx-ref" placeholder="e.g., supplier #123"></div>
+        <div id="tx-preview" class="preview"></div>
+        <button class="btn btn-success" onclick="addTx(this)">Record movement</button>
       </div>
-      <div class="field"><label id="tx-qty-label">Quantity</label><input type="number" id="tx-qty" min="0" step="any" inputmode="decimal"></div>
-      <div class="field"><label>Reference (optional)</label><input type="text" id="tx-ref" placeholder="e.g., supplier #123"></div>
-      <button class="btn btn-success" onclick="addTx(this)">Record movement</button>
     </div>
   </div>
 
@@ -160,30 +328,74 @@
     // loud a row looks and never what it asserts. Kept in step with views/stock.html.
     const CLAIM_STALE_MINUTES = 30;
 
-    async function load() {
+    const isAdmin = () => !!(currentUser && currentUser.role === 'admin');
+
+    async function init() {
       await bootMobile();
-      if (currentUser.role !== 'admin') { $('fab').style.display = 'none'; toast('Tap an item to report waste'); }
-      else $('fab').style.display = 'block';
-      const [stocks, allCats, prods, activeHolds, disposals] = await Promise.all([
+      // A 401 is already redirecting to the login page, but bootMobile() also
+      // swallows a server error, so say something rather than sit on "Loading…".
+      if (!currentUser) {
+        $('stock-list').innerHTML = '<div class="empty">Could not load. <a href="" style="color:var(--pink);">Reload</a></div>';
+        return;
+      }
+      renderToolbar();
+      if (!isAdmin()) toast('Tap an item to report waste');
+      // Wired once here, not in loadStock(): that runs again after every save,
+      // and re-adding the listeners each time rendered the list N times per key.
+      $('s-search').addEventListener('input', () => { render(); renderTracked(); });
+      $('s-cat').addEventListener('change', render);
+      try {
+        await loadStock();
+      } catch (err) {
+        $('stock-list').innerHTML = '<div class="empty">Could not load stock. Reload the page to try again.</div>';
+        toast(err.message || 'Could not load stock', 'error');
+      }
+    }
+
+    async function loadStock() {
+      const [stocks, allCats, prods, activeHolds, disposals, groups] = await Promise.all([
         api('/api/stock/items'),
         api('/api/stock/categories'),
         api('/api/products'),
         api('/api/pos/reservations'),
         // An admin gets everyone's requests, a cashier only their own.
         api('/api/disposals?limit=30'),
+        api('/api/stock/daily-sync/groups').catch(() => []),
       ]);
       items = stocks; cats = allCats; holds = activeHolds; disposalRequests = disposals;
+      syncGroups = groups;
+      // Inactive ones too (marked): off the menu today is still on the shelf, the
+      // daily stock sync still counts it when ticked, and it can only be seen
+      // and unticked here. Discontinued products never come back from /api/products.
+      tracked = prods.filter(p => p.track_stock);
       await loadUnreportedPreview();
-      tracked = prods.filter(p => p.is_active && p.track_stock);
-      const catOpts = '<option value="">All categories</option>' + cats.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
-      $('s-cat').innerHTML = catOpts;
-      $('s-cat-sel').innerHTML = cats.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+      renderCategoryOptions();
+      renderSyncLockBtn();
+      renderSyncGroups();
       render();
       renderTracked();
       renderHolds();
       renderDisposals();
-      $('s-search').addEventListener('input', () => { render(); renderTracked(); });
-      $('s-cat').addEventListener('change', render);
+    }
+
+    // Admin-only controls. The server refuses these routes to a cashier
+    // (adminOnly), so a cashier is not shown buttons that can only ever 403.
+    function renderToolbar() {
+      const admin = isAdmin();
+      $('fab').style.display = admin ? 'block' : 'none';
+      $('add-cat-btn').style.display = admin ? '' : 'none';
+      // Stock History's API is adminOnly too (the desktop nav marks it admin).
+      $('history-link').style.display = admin ? '' : 'none';
+      renderSyncLockBtn();
+    }
+
+    function renderCategoryOptions() {
+      const prev = $('s-cat').value;
+      $('s-cat').innerHTML = '<option value="">All categories</option>' + cats.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+      if (prev && cats.some(c => String(c.id) === prev)) $('s-cat').value = prev;
+      const prevSel = $('s-cat-sel').value;
+      $('s-cat-sel').innerHTML = cats.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+      if (prevSel) $('s-cat-sel').value = prevSel;
     }
 
     function renderTracked() {
@@ -191,10 +403,10 @@
       if (!tracked.length) { sec.style.display = 'none'; return; }
       // Populate the product-category select (preserves selection across re-renders)
       const filter = $('prod-cat-filter');
-      const cats = sortCategoriesPOS([...new Set(tracked.map(p => p.category).filter(Boolean))]);
+      const pcats = sortCategoriesPOS([...new Set(tracked.map(p => p.category).filter(Boolean))]);
       const prev = filter.value;
       filter.innerHTML = '<option value="">All product categories</option>' +
-        cats.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${escapeHtml(c)}</option>`).join('');
+        pcats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
       if (prev) filter.value = prev;
       const catFilter = filter.value;
       const q = $('s-search').value.toLowerCase().trim();
@@ -204,54 +416,82 @@
         return true;
       });
       sec.style.display = 'block';
+      shownProducts = list;
+      syncHeaderBox('sync-all-products', list, 'product');
       if (!list.length) { $('tracked-list').innerHTML = '<div class="empty">No matches</div>'; return; }
+      const admin = isAdmin();
       $('tracked-list').innerHTML = list.map(p => {
         const out = p.stock_quantity <= 0;
         const low = !out && p.stock_reorder_level > 0 && p.stock_quantity <= p.stock_reorder_level;
         const status = out ? '<span class="badge danger">OUT</span>' : low ? '<span class="badge warning">LOW</span>' : '';
-        return `<div class="list-item" onclick="openAdjust(${p.id})">
-          <div class="list-head">
-            <span class="list-title">${escapeHtml(p.name)} ${status}</span>
-            <span class="list-amount" style="color:${out ? 'var(--red)' : (low ? '#92400e' : 'var(--ink)')};">${p.stock_quantity}</span>
+        const inactive = p.is_active ? '' : ' <span class="badge muted">inactive</span>';
+        // Admin: the desktop's Add / Dispose / Count, each opening Adjust stock
+        // on its type. A cashier reports waste for an admin to approve.
+        const actions = admin
+          ? `<div class="row-actions">
+               <button class="btn btn-success btn-sm" onclick="event.stopPropagation();openAdjust(${p.id}, 'received')">Add</button>
+               <button class="btn btn-danger btn-sm" onclick="event.stopPropagation();openAdjust(${p.id}, 'waste')">Dispose</button>
+               <button class="btn btn-outline btn-sm" onclick="event.stopPropagation();openAdjust(${p.id}, 'count')">Count</button>
+             </div>`
+          : '';
+        return `<div class="list-item srow"${out ? ' style="background:#fff5f5;"' : low ? ' style="background:#fffbeb;"' : ''}>
+          ${syncBox('product', p)}
+          <div class="row-main" onclick="openAdjust(${p.id})">
+            <div class="list-head">
+              <span class="list-title">${escapeHtml(p.name)} ${status}${inactive}</span>
+              <span class="list-amount" style="color:${out ? 'var(--red)' : (low ? '#92400e' : 'var(--ink)')};">${p.stock_quantity}</span>
+            </div>
+            <div class="list-meta">${escapeHtml(p.category || '-')} · reorder at ${p.stock_reorder_level}${admin ? '' : ' · tap to report waste'}</div>
+            ${actions}
           </div>
-          <div class="list-meta">${escapeHtml(p.category || '-')} · min ${p.stock_reorder_level} · ${currentUser.role === 'admin' ? 'tap to add, dispose or count' : 'tap to report waste'}</div>
         </div>`;
       }).join('');
     }
 
     // ===== Disposal requests =====
     // Same flow as the desktop Stock page (src/routes/disposals.ts): a cashier
-    // reports waste, an admin approves or rejects it. A pending request sets
-    // its product stock aside so it cannot be sold meanwhile.
+    // reports waste, an admin approves or rejects it. Pending requests hold
+    // their product stock so it cannot be sold meanwhile; approval writes the
+    // same records an admin's own Dispose writes, so reports and Stock History
+    // need nothing special.
     const fmtQty = n => String(+Number(n).toFixed(3));
 
     function renderDisposals() {
       const sec = $('disposal-section');
-      const isAdmin = currentUser.role === 'admin';
+      const admin = isAdmin();
       const pending = disposalRequests.filter(r => r.status === 'pending');
-      const rows = isAdmin
-        ? pending.concat(disposalRequests.filter(r => r.status !== 'pending').slice(0, 5))
-        : disposalRequests.slice(0, 10);
+      // Admin: every pending request, then the latest decisions for context.
+      // Cashier: their own requests, newest first, so they see what happened.
+      // Same counts as the desktop page.
+      const rows = admin
+        ? pending.concat(disposalRequests.filter(r => r.status !== 'pending').slice(0, 10))
+        : disposalRequests.slice(0, 15);
       if (!rows.length) { sec.style.display = 'none'; return; }
       sec.style.display = 'block';
       $('disposal-count').innerHTML = pending.length
-        ? `· <span style="color:var(--red);">${pending.length} waiting${isAdmin ? ' for you' : ''}</span>` : '';
+        ? `· <span style="color:var(--red);font-weight:700;">${pending.length} waiting${admin ? ' for you' : ''}</span>` : '';
+      $('disposal-subtitle').textContent = admin
+        ? (pending.length
+            ? 'The stock stays set aside until you approve or reject.'
+            : 'Nothing waiting; recent decisions below.')
+        : 'Waste you reported; an admin approves it before it comes off the count.';
       $('disposal-list').innerHTML = rows.map(r => {
         const unit = r.unit && r.unit !== 'pcs' ? ` ${escapeHtml(r.unit)}` : '';
+        const kind = r.item_kind === 'ingredient' ? 'Ingredient' : 'Product';
         const badge = r.status === 'pending' ? '<span class="badge warning">Waiting</span>'
           : r.status === 'approved' ? '<span class="badge success">Approved</span>'
-          : '<span class="badge">Rejected</span>';
+          : '<span class="badge muted">Rejected</span>';
         const decided = r.status !== 'pending' && r.decided_by_name ? ` · by ${escapeHtml(r.decided_by_name)}` : '';
         const why = r.status === 'rejected' && r.reject_reason ? `<div class="list-meta">"${escapeHtml(r.reject_reason)}"</div>` : '';
-        const actions = isAdmin && r.status === 'pending'
+        const actions = admin && r.status === 'pending'
           ? `<div class="btn-row" style="margin-top:8px;">
-               <button class="btn btn-outline btn-sm" onclick="rejectDisposal(${r.id}, this)">Reject</button>
-               <button class="btn btn-success btn-sm" onclick="approveDisposal(${r.id}, this)">Approve</button>
+               <button class="btn btn-outline btn-sm" style="min-height:44px;" onclick="rejectDisposal(${r.id}, this)">Reject</button>
+               <button class="btn btn-success btn-sm" style="min-height:44px;" onclick="approveDisposal(${r.id}, this)">Approve</button>
              </div>`
           : '';
         return `<div class="list-item"${r.status === 'pending' ? ' style="background:#fffbeb;"' : ''}>
           <div class="list-head">
-            <span class="list-title">${escapeHtml(r.item_name)} ${badge}</span>
+            <span class="list-title">${escapeHtml(r.item_name)} <span class="badge muted">${kind}</span> ${badge}</span>
             <span class="list-amount">${fmtQty(r.quantity)}${unit}</span>
           </div>
           <div class="list-meta">${escapeHtml(r.reason)}</div>
@@ -269,8 +509,10 @@
       $('dsp-id').value = id;
       $('dsp-title').textContent = 'Report waste · ' + item.name;
       $('dsp-onhand').textContent = `${fmtQty(kind === 'product' ? item.stock_quantity || 0 : item.quantity || 0)} ${unit}`;
+      $('dsp-unit').textContent = unit ? `(${unit})` : '';
       // Products go out in whole units; ingredients may be 2.5 kg.
       $('dsp-qty').step = kind === 'product' ? '1' : 'any';
+      $('dsp-qty').inputMode = kind === 'product' ? 'numeric' : 'decimal';
       $('dsp-qty').value = '';
       $('dsp-reason').value = '';
       openSheet('dsp-sheet');
@@ -285,8 +527,10 @@
       await withBusy(btn, async () => {
         const r = await api('/api/disposals', { method: 'POST', body: { item_kind: $('dsp-kind').value, item_id: Number($('dsp-id').value), quantity: qty, reason } });
         closeSheet('dsp-sheet');
-        toast(r.request && r.request.status === 'approved' ? 'Disposed of and recorded' : 'Sent for approval');
-        load();
+        toast(r.request && r.request.status === 'approved'
+          ? 'Disposed of and recorded.'
+          : 'Sent for approval. The stock is set aside until an admin decides.');
+        await loadStock();
       }, 'Sending…');
     }
 
@@ -297,8 +541,8 @@
       if (!confirm(`Approve: ${fmtQty(r.quantity)}${unit} of ${r.item_name} thrown away (${r.reason})?\n\nIt comes off the stock count and is recorded as a loss.`)) return;
       await withBusy(btn, async () => {
         await api(`/api/disposals/${id}/approve`, { method: 'POST', body: {} });
-        toast('Disposal approved');
-        load();
+        toast('Disposal approved.');
+        await loadStock();
       }, '…');
     }
 
@@ -307,33 +551,36 @@
       if (why === null) return;
       await withBusy(btn, async () => {
         await api(`/api/disposals/${id}/reject`, { method: 'POST', body: { reason: why } });
-        toast('Rejected; stock back on sale');
-        load();
+        toast('Disposal rejected; the stock is back on sale.');
+        await loadStock();
       }, '…');
     }
 
     // ===== Adjust stock (tracked products) =====
-    // Same flow and wording as the Adjust stock sheet on the mobile Products page.
+    // Same flow and wording as the Adjust stock dialog on the desktop Stock and
+    // Products pages: every change to a tracked product's count goes through
+    // POST /api/products/:id/stock-adjust, which is logged and shows in Stock
+    // History. Add / Dispose / Count only pick the starting type.
     const ADJUST_TEXT = {
-      received: { help: 'Freshly baked or delivered. Adds to what is on hand.', qty: 'How many came in?', reason: 'Note (optional)', placeholder: 'e.g., morning bake' },
-      waste: { help: 'Thrown away (expired, damaged). Removes from on hand; counted as a loss at cost price in the reports.', qty: 'How many were thrown away?', reason: 'Reason (required)', placeholder: 'e.g., expired' },
-      count: { help: 'You counted the shelf. On hand is SET to your count; the difference is recorded.', qty: 'How many did you count?', reason: 'Reason (required)', placeholder: 'e.g., end-of-day count' },
+      received: { help: 'Freshly baked or delivered units. Adds to what is on hand.', qty: 'How many came in?', reason: 'Note (optional)', placeholder: 'e.g., morning bake, supplier delivery' },
+      waste: { help: 'Units thrown away (expired, damaged, dropped). Removes from what is on hand and is counted as a loss at cost price in the reports.', qty: 'How many were thrown away?', reason: 'Reason (required)', placeholder: 'e.g., expired, damaged' },
+      count: { help: 'You counted the shelf. On hand is SET to the number you counted; the difference is recorded.', qty: 'How many did you count?', reason: 'Reason (required)', placeholder: 'e.g., end-of-day count' },
     };
 
     function adjProduct() {
       return tracked.find(x => x.id === parseInt($('adj-id').value));
     }
 
-    function openAdjust(id) {
+    function openAdjust(id, type) {
       const p = tracked.find(x => x.id === id);
       if (!p) return;
       // A cashier cannot change stock directly, but can report waste for an
       // admin to approve.
-      if (currentUser.role !== 'admin') { openDisposalRequest('product', id); return; }
+      if (!isAdmin()) { openDisposalRequest('product', id); return; }
       $('adj-id').value = p.id;
       $('adj-title').textContent = 'Adjust stock · ' + p.name;
       $('adj-onhand').textContent = p.stock_quantity || 0;
-      $('adj-type').value = 'received';
+      $('adj-type').value = type || 'received';
       $('adj-qty').value = '';
       $('adj-reason').value = '';
       onAdjustTypeChange();
@@ -354,12 +601,17 @@
       const el = $('adj-preview');
       const raw = $('adj-qty').value;
       const qty = parseFloat(raw);
+      el.classList.remove('bad');
       if (!p || raw === '' || !Number.isFinite(qty)) { el.textContent = ''; return; }
       const onHand = p.stock_quantity || 0;
       const type = $('adj-type').value;
       const next = type === 'received' ? onHand + qty : type === 'waste' ? onHand - qty : qty;
-      el.style.color = next < 0 ? 'var(--red)' : 'var(--ink)';
-      el.textContent = next < 0 ? `Only ${onHand} on hand — cannot throw away ${qty}.` : `On hand: ${onHand} → ${next}`;
+      if (next < 0) {
+        el.classList.add('bad');
+        el.textContent = `Only ${onHand} on hand — you cannot throw away ${qty}.`;
+        return;
+      }
+      el.textContent = `On hand: ${onHand} → ${next}`;
     }
 
     async function saveAdjust(btn) {
@@ -377,7 +629,7 @@
         const r = await api(`/api/products/${p.id}/stock-adjust`, { method: 'POST', body: { type, quantity: qty, reason } });
         closeSheet('adj-sheet');
         toast(`Stock ${r.previous} → ${r.stock_quantity}${r.cost_loss ? ` — loss ${fmt(r.cost_loss)}` : ''}`);
-        load();
+        await loadStock();
       }, 'Saving…');
     }
 
@@ -389,34 +641,222 @@
         if (catId && String(it.category_id) !== catId) return false;
         return true;
       });
-      if (!filtered.length) { $('stock-list').innerHTML = '<div class="empty">No items</div>'; return; }
-      const isAdmin = currentUser.role === 'admin';
+      shownItems = filtered;
+      syncHeaderBox('sync-all-items', filtered, 'ingredient');
+      if (!filtered.length) { $('stock-list').innerHTML = '<div class="empty">No stock items</div>'; return; }
+      const admin = isAdmin();
       $('stock-list').innerHTML = filtered.map(it => {
         const low = it.reorder_level > 0 && it.quantity <= it.reorder_level;
-        return `<div class="list-item" onclick="${isAdmin ? `editItem(${it.id})` : `openDisposalRequest('ingredient', ${it.id})`}">
-          <div class="list-head">
-            <span class="list-title">${escapeHtml(it.name)}${low ? ' <span class="badge danger">LOW</span>' : ''}</span>
-            <span class="list-amount" style="color:${low ? 'var(--red)' : 'var(--ink)'};">${it.quantity} ${escapeHtml(it.unit || '')}</span>
+        // Admin: tap the row to edit (delete lives in there), +/− to add or
+        // remove stock. A cashier taps to report waste for approval.
+        const side = admin
+          ? `<div class="row-side"><button class="btn btn-success btn-sm" onclick="event.stopPropagation();showTransaction(${it.id})" aria-label="Add or remove stock: ${escapeHtml(it.name)}">+/−</button></div>`
+          : '';
+        return `<div class="list-item srow"${low ? ' style="background:#fff5f5;"' : ''}>
+          ${syncBox('ingredient', it)}
+          <div class="row-main" onclick="${admin ? `editItem(${it.id})` : `openDisposalRequest('ingredient', ${it.id})`}">
+            <div class="list-head">
+              <span class="list-title">${escapeHtml(it.name)}${low ? ' <span class="badge danger">LOW</span>' : ''}</span>
+              <span class="list-amount" style="color:${low ? 'var(--red)' : 'var(--ink)'};">${it.quantity} ${escapeHtml(it.unit || '')}</span>
+            </div>
+            <div class="list-meta">${escapeHtml(it.category_name || '-')} · cost ${fmt(it.cost_per_unit)} / ${escapeHtml(it.unit || 'u')} · reorder at ${it.reorder_level}</div>
+            ${it.expiry_date ? `<div class="list-meta">Expiry ${escapeHtml(it.expiry_date)}</div>` : ''}
+            ${admin ? '' : '<div class="list-meta">Tap to report waste</div>'}
           </div>
-          <div class="list-meta">${escapeHtml(it.category_name || '-')} · cost ${fmt(it.cost_per_unit)} / ${escapeHtml(it.unit || 'u')} · min ${it.reorder_level}</div>
+          ${side}
         </div>`;
       }).join('');
     }
 
+    // ===== Daily stock sync selection =====
+    // What the closing stock sync (Cash Drawer → Step 1) asks to be counted:
+    // items "in the daily sync" with stock above 0. Two levels:
+    //   * GROUPS (the chips above each list): a whole stock category, a product
+    //     category, or every finished product. A standing rule — an item added
+    //     to a ticked group later is counted too.
+    //   * each ROW's own box: ticks or leaves out that one item, whatever its
+    //     group says. Ticking or unticking a group puts every row in it back on
+    //     the group's choice.
+    // A row shows in_daily_sync (the server's answer: its own choice, else its
+    // groups'). Admins change them, and only after tapping "Edit daily sync":
+    // the boxes sit beside every row — on a phone, right where a thumb lands
+    // to open the row — so they are locked by default and lock again on "Done"
+    // (or on any reload). Anyone else sees them read-only. Same rules as
+    // views/stock.html.
+    let shownItems = [], shownProducts = [], syncGroups = [];
+    let syncUnlocked = false;
+    const canEditSync = () => isAdmin() && syncUnlocked;
+
+    function renderSyncLockBtn() {
+      const btn = $('sync-lock-btn');
+      if (!btn) return;
+      btn.style.display = isAdmin() ? '' : 'none';
+      btn.className = `btn btn-sm ${syncUnlocked ? 'btn-success' : 'btn-outline'}`;
+      btn.innerHTML = syncUnlocked ? '&#128275; Done editing sync' : '&#128274; Edit daily sync';
+    }
+
+    function toggleSyncEdit() {
+      syncUnlocked = !syncUnlocked;
+      renderSyncLockBtn();
+      // Redraw the boxes and group chips in the new state; search, filters and
+      // the rest of the page stay as they are.
+      renderSyncGroups();
+      render();
+      renderTracked();
+      toast(syncUnlocked ? 'Daily sync unlocked — tap the boxes to change them' : 'Daily sync locked');
+    }
+
+    const groupOn = (type, key) => syncGroups.some(g => g.group_type === type &&
+      (type === 'product_category' ? String(g.group_key).toLowerCase() === String(key || '').toLowerCase() : String(g.group_key) === String(key ?? '')));
+    // Is the row's group ticked? (Products: every product, or its category.)
+    const rowGroupOn = (kind, row) => kind === 'product'
+      ? groupOn('all_products', '') || groupOn('product_category', row.category)
+      : groupOn('stock_category', row.category_id);
+
+    function syncBox(kind, row) {
+      const on = !!row.in_daily_sync;
+      // Why it reads the way it does, when its own choice differs from or
+      // stands in for its group's: said under the box.
+      const viaGroup = row.daily_sync == null && on;
+      const leftOut = row.daily_sync === 0 && rowGroupOn(kind, row);
+      const note = viaGroup ? '<small>group</small>' : leftOut ? '<small class="out">left out</small>' : '';
+      return `<label class="sync-cell" onclick="syncCellTap(event, ${on})">
+        <input type="checkbox" ${on ? 'checked' : ''} ${canEditSync() ? '' : 'disabled'}
+          onchange="setDailySync([{ kind: '${kind}', id: ${Number(row.id)}, on: this.checked }])"
+          aria-label="Daily sync: ${escapeHtml(row.name)}">${note}</label>`;
+    }
+
+    // A tap on the box never opens the row behind it. While the boxes are
+    // locked there is no hover title on a phone to say why nothing happened,
+    // so say it.
+    function syncCellTap(e, on) {
+      e.stopPropagation();
+      if (canEditSync()) return;
+      const state = on ? 'Counted in the daily stock sync' : 'Not counted in the daily stock sync';
+      toast(isAdmin() ? `${state}. Tap "Edit daily sync" to change it.` : `${state}.`);
+    }
+
+    // The "every row shown" box: ticked when every row shown is, half-ticked
+    // when some are.
+    function syncHeaderBox(id, rows, kind) {
+      const box = $(id);
+      if (!box) return;
+      const on = rows.filter(r => r.in_daily_sync).length;
+      box.checked = rows.length > 0 && on === rows.length;
+      box.indeterminate = on > 0 && on < rows.length;
+      box.disabled = !canEditSync() || !rows.length;
+      const noun = kind === 'product' ? 'product' : 'item';
+      $(id + '-text').textContent = rows.length
+        ? `${on} of ${rows.length} ${noun}${rows.length === 1 ? '' : 's'} shown in the daily sync${canEditSync() ? ' — tick to tick every one shown' : ''}`
+        : `No ${noun}s shown`;
+    }
+
+    // Tick or untick every row the filters show (not the hidden ones). Only rows
+    // that read differently change — and they change as their own choice; a row
+    // already reading right (by its group or its own tick) is left alone.
+    function tickAllShown(kind, box) {
+      const rows = kind === 'product' ? shownProducts : shownItems;
+      const list = rows.filter(r => !!r.in_daily_sync !== box.checked).map(r => ({ kind, id: r.id, on: box.checked }));
+      if (!list.length) return;
+      setDailySync(list);
+    }
+
+    // The group chips. Stock categories above the stock items; every finished
+    // product and each product category above the products. A ticked group
+    // always gets a chip, even with nothing left in it, so it can be unticked.
+    // While "All finished products" is ticked the product categories add
+    // nothing, so their chips are greyed out (the server leaves items alone).
+    function renderSyncGroups() {
+      const allOn = groupOn('all_products', '');
+      const chip = (type, key, label, covered) => {
+        const on = groupOn(type, key);
+        const off = !canEditSync() || covered;
+        // A greyed chip says why on a tap: there is no hover title on a phone.
+        const tap = covered ? `onclick="event.stopPropagation();toast('Covered by All finished products')"`
+          : off ? `onclick="syncCellTap(event, ${on})"` : '';
+        return `<label class="chip${on && !covered ? ' on' : ''}${covered ? ' covered' : ''}" ${tap}>
+          <input type="checkbox" ${on || covered ? 'checked' : ''} ${off ? 'disabled' : ''}
+            onchange="setSyncGroup('${type}', ${escapeHtml(JSON.stringify(String(key ?? '')))}, this.checked)">${escapeHtml(label)}</label>`;
+      };
+      $('sync-groups-items').innerHTML =
+        `<span class="lbl">Count whole groups:</span>` + cats.map(c => chip('stock_category', c.id, c.name, false)).join('');
+      const tickedCats = syncGroups.filter(g => g.group_type === 'product_category').map(g => g.group_key);
+      const seen = new Set();
+      const productCats = sortCategoriesPOS([...tracked.map(p => p.category), ...tickedCats].filter(Boolean)
+        .filter(c => { const k = String(c).toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }));
+      $('sync-groups-products').innerHTML =
+        `<span class="lbl">Count whole groups:</span>` + chip('all_products', '', 'All finished products', false) +
+        productCats.map(c => chip('product_category', c, c, allOn)).join('');
+    }
+
+    async function setSyncGroup(type, key, on) {
+      let ok = true;
+      try {
+        await api('/api/stock/daily-sync/groups', { method: 'POST', body: { group_type: type, group_key: key, on } });
+      } catch (err) {
+        ok = false;
+        toast((err && err.message) || 'Could not save', 'error');
+      }
+      await refreshSyncData(ok);
+    }
+
+    async function setDailySync(list) {
+      let ok = true;
+      try {
+        await api('/api/stock/daily-sync', { method: 'POST', body: { items: list } });
+      } catch (err) {
+        ok = false;
+        toast((err && err.message) || 'Could not save', 'error');
+      }
+      // Re-read either way: a row's tick depends on its groups as well, so the
+      // server's answer is what the boxes show (and, after an error, the old one).
+      await refreshSyncData(ok);
+    }
+
+    // Fresh items, products and groups — the ticks only, not the whole page.
+    // `saved`: say so only when the change went through and the re-read did too.
+    async function refreshSyncData(saved) {
+      try {
+        const [stocks, allProducts, groups] = await Promise.all([
+          api('/api/stock/items'), api('/api/products'), api('/api/stock/daily-sync/groups'),
+        ]);
+        items = stocks;
+        tracked = allProducts.filter(p => p.track_stock);
+        syncGroups = groups;
+      } catch (err) {
+        toast(saved ? 'Saved, but the page could not refresh — reload it to see the ticks.' : 'Could not refresh — reload the page.', 'error');
+        return;
+      }
+      renderSyncGroups();
+      render();
+      renderTracked();
+      if (!saved) return;
+      const total = items.filter(r => r.in_daily_sync).length + tracked.filter(r => r.in_daily_sync).length;
+      toast(`Saved — ${total} item${total === 1 ? '' : 's'} in the daily stock sync`);
+    }
+
+    // ===== Stock item form =====
     function openAdd() {
       $('sh-title').textContent = 'New stock item';
       $('s-id').value = '';
-      ['s-name', 's-unit', 's-qty', 's-cost', 's-reorder', 'tx-qty', 'tx-ref'].forEach(id => $(id).value = '');
+      ['s-name', 's-unit', 's-expiry', 'tx-qty', 'tx-ref'].forEach(id => $(id).value = '');
+      // Same starting figures as the desktop form.
+      ['s-qty', 's-cost', 's-reorder'].forEach(id => $(id).value = '0');
       $('s-qty').disabled = false;
       $('s-qty-label').textContent = 'Opening quantity';
       $('tx-type').value = 'purchase';
       onTxTypeChange();
       if (cats[0]) $('s-cat-sel').value = cats[0].id;
+      // A new item follows its category's group: the box shows what that group
+      // says (and follows the category picked) until the admin taps it.
+      initFormSyncBox(null);
       $('s-delete').style.display = 'none';   // nothing to delete yet
+      $('s-movement').style.display = 'none'; // nor anything to move
       openSheet('stock-sheet');
     }
     function editItem(id) {
       const it = items.find(x => x.id === id);
+      if (!it) return;
       $('sh-title').textContent = 'Edit · ' + it.name;
       $('s-id').value = it.id;
       $('s-name').value = it.name;
@@ -427,20 +867,46 @@
       $('s-qty-label').textContent = 'Quantity on hand (change it with a movement below)';
       $('s-cost').value = it.cost_per_unit || 0;
       $('s-reorder').value = it.reorder_level || 0;
+      $('s-expiry').value = it.expiry_date || '';
+      initFormSyncBox(it);
       ['tx-qty', 'tx-ref'].forEach(id => $(id).value = '');
       $('tx-qty').step = qtyStep(it.unit);
+      $('tx-qty').inputMode = qtyStep(it.unit) === '1' ? 'numeric' : 'decimal';
       $('tx-type').value = 'purchase';
       onTxTypeChange();
-      $('s-delete').style.display = currentUser.role === 'admin' ? 'block' : 'none';
+      $('s-delete').style.display = isAdmin() ? 'block' : 'none';
+      $('s-movement').style.display = 'block';
       openSheet('stock-sheet');
     }
+
+    // The form's Daily sync box. It shows what the sync will do: the item's own
+    // tick when it has one, else its category's group (and follows a change of
+    // category). Only a box the admin TAPPED is saved, as the item's own
+    // choice; left alone, the item keeps following its group — so saving the
+    // form for a new price never takes it out of (or into) the count.
+    function initFormSyncBox(item) {
+      const box = $('s-daily-sync');
+      box.dataset.touched = '';
+      box.dataset.follow = !item || item.daily_sync == null ? '1' : '';
+      box.checked = item ? !!item.in_daily_sync : groupOn('stock_category', $('s-cat-sel').value);
+    }
+    $('s-daily-sync').addEventListener('change', (e) => { e.target.dataset.touched = '1'; });
+    $('s-cat-sel').addEventListener('change', (e) => {
+      const box = $('s-daily-sync');
+      if (box.dataset.follow === '1' && box.dataset.touched !== '1') box.checked = groupOn('stock_category', e.target.value);
+    });
+    function formSyncValue(box) {
+      return box.dataset.touched === '1' ? (box.checked ? 1 : 0) : undefined;
+    }
+
     // Deleting also removes the item's movement history, so the server answers
     // 409 first and we ask again naming the count. Items used by a recipe are
     // refused outright (400) and must be removed from the recipe first.
     async function deleteStockItem(btn) {
       const id = $('s-id').value;
       if (!id) return;
-      const label = $('s-name').value || 'this stock item';
+      const it = items.find(x => x.id === parseInt(id));
+      const label = it ? it.name : 'this stock item';
       if (!confirm('Delete "' + label + '"? This cannot be undone.')) return;
       await withBusy(btn, async () => {
         let res;
@@ -456,30 +922,121 @@
         }
         closeSheet('stock-sheet');
         toast('Deleted ' + res.deleted);
-        await load();
+        await loadStock();
       }, 'Deleting…');
     }
 
     async function saveItem(btn) {
       const id = $('s-id').value;
+      // Same body as the desktop form: a blank unit is saved as "pcs", and the
+      // quantity is only sent for a new item (it is the opening stock; an
+      // existing item's quantity only changes through a movement).
       const body = {
         name: $('s-name').value.trim(),
         category_id: parseInt($('s-cat-sel').value) || null,
-        unit: $('s-unit').value.trim(),
-        quantity: parseFloat($('s-qty').value) || 0,
+        unit: $('s-unit').value.trim() || 'pcs',
         cost_per_unit: parseFloat($('s-cost').value) || 0,
         reorder_level: parseFloat($('s-reorder').value) || 0,
+        expiry_date: $('s-expiry').value || null,
+        daily_sync: formSyncValue($('s-daily-sync')),
       };
       if (!body.name) { toast('Name required', 'error'); return; }
       await withBusy(btn, async () => {
-        if (id) await api(`/api/stock/items/${id}`, { method: 'PUT', body });
-        else await api('/api/stock/items', { method: 'POST', body });
+        if (id) {
+          await api(`/api/stock/items/${id}`, { method: 'PUT', body });
+        } else {
+          body.quantity = parseFloat($('s-qty').value) || 0;
+          await api('/api/stock/items', { method: 'POST', body });
+        }
         closeSheet('stock-sheet');
-        toast('Saved');
-        items = await api('/api/stock/items');
-        render();
+        toast('Stock item saved!');
+        await loadStock();
       }, 'Saving…');
     }
+
+    // ===== Stock movements (ingredients) =====
+    // Counted things (pcs, boxes…) step by whole units; weights and volumes
+    // (kg, g, l, ml…) take decimals. Either way the arrows move by 1. Kept in
+    // step with views/stock.html.
+    function qtyStep(unit) {
+      return /^(pcs?|pieces?|nos?|units?|each|ea|box(es)?|packs?|packets?|bags?|bottles?|cans?|trays?|dozens?|doz)$/i.test(String(unit || '').trim()) ? '1' : 'any';
+    }
+
+    const TX_TEXT = {
+      purchase: { help: 'Stock bought or delivered. Adds to what is on hand.', qty: 'Quantity received' },
+      usage: { help: 'Used in the kitchen. Removes from what is on hand.', qty: 'Quantity used' },
+      waste: { help: 'Thrown away (spoiled, spilled, expired). Removes from what is on hand.', qty: 'Quantity thrown away' },
+      adjustment: { help: 'You counted it. On hand is SET to the figure you enter; the difference is recorded.', qty: 'Counted quantity on hand' },
+    };
+
+    // "On hand: 5 → 7 kg", or why the movement cannot go through. Shared by the
+    // +/− sheet and the quick movement in the edit sheet.
+    function showTxPreview(el, item, type, raw) {
+      const qty = parseFloat(raw);
+      el.classList.remove('bad');
+      if (!item || raw === '' || !Number.isFinite(qty)) { el.textContent = ''; return; }
+      const onHand = item.quantity || 0;
+      const next = type === 'purchase' ? onHand + qty : type === 'adjustment' ? qty : onHand - qty;
+      // Rounded for display only: 0.1 + 0.2 should read 0.3, not 0.30000000000000004.
+      const shown = Math.round(next * 1000) / 1000;
+      if (next < -1e-9) {
+        el.classList.add('bad');
+        el.textContent = `Only ${onHand} ${item.unit} on hand — you cannot remove ${qty}.`;
+        return;
+      }
+      el.textContent = `On hand: ${onHand} → ${shown} ${item.unit}`;
+    }
+
+    function showTransaction(id) {
+      const i = items.find(x => x.id === id);
+      if (!i) return;
+      $('txn-item-id').value = i.id;
+      $('txn-title').textContent = '+/− ' + i.name;
+      $('txn-current-qty').textContent = `${i.quantity} ${i.unit}`;
+      $('txn-type').value = 'purchase';
+      $('txn-qty').value = '';
+      $('txn-qty').step = qtyStep(i.unit);
+      $('txn-qty').inputMode = qtyStep(i.unit) === '1' ? 'numeric' : 'decimal';
+      $('txn-ref').value = '';
+      onTxnTypeChange();
+      openSheet('txn-sheet');
+    }
+
+    function txnItem() {
+      return items.find(x => x.id === parseInt($('txn-item-id').value));
+    }
+
+    function onTxnTypeChange() {
+      const t = TX_TEXT[$('txn-type').value];
+      const i = txnItem();
+      $('txn-help').textContent = t.help;
+      $('txn-qty-label').textContent = t.qty + (i && i.unit ? ` (${i.unit})` : '');
+      updateTxnPreview();
+    }
+
+    function updateTxnPreview() {
+      showTxPreview($('txn-preview'), txnItem(), $('txn-type').value, $('txn-qty').value);
+    }
+
+    async function saveTransaction(btn) {
+      const id = $('txn-item-id').value;
+      const type = $('txn-type').value;
+      const raw = $('txn-qty').value;
+      const qty = parseFloat(raw);
+      if (raw === '' || !Number.isFinite(qty)) { toast('Enter a quantity', 'error'); return; }
+      if (type !== 'adjustment' && qty <= 0) { toast('Quantity must be greater than zero', 'error'); return; }
+      if (qty < 0) { toast('The counted quantity cannot be negative', 'error'); return; }
+      await withBusy(btn, async () => {
+        const r = await api(`/api/stock/items/${id}/transaction`, {
+          method: 'POST',
+          body: { type, quantity: qty, reference: $('txn-ref').value },
+        });
+        closeSheet('txn-sheet');
+        toast(r.unchanged ? 'Count matches — nothing to change' : 'Stock updated!');
+        await loadStock();
+      }, 'Saving…');
+    }
+
     // This sheet deliberately stays open after a movement so several movements can
     // be entered in a row, so the busy guard below is the ONLY thing stopping a
     // repeat tap from moving the stock twice. On success we also clear the inputs
@@ -502,6 +1059,7 @@
         items = await api('/api/stock/items');
         const it = items.find(x => x.id === parseInt(id));
         if (it) { $('s-qty').value = it.quantity; }
+        updateTxPreview();
         // r.quantity is the signed movement the server recorded (for a count,
         // the difference), so the toast says what actually happened.
         const moved = r.unchanged ? 'Count matches — nothing changed' : `Recorded ${r.quantity > 0 ? '+' : ''}${Math.round(r.quantity * 1000) / 1000}`;
@@ -510,31 +1068,158 @@
       }, 'Recording…');
     }
 
-    // Counted things (pcs, boxes…) step by whole units; weights and volumes
-    // (kg, g, l, ml…) take decimals. Either way the arrows move by 1. Kept in
-    // step with views/stock.html.
-    function qtyStep(unit) {
-      return /^(pcs?|pieces?|nos?|units?|each|ea|box(es)?|packs?|packets?|bags?|bottles?|cans?|trays?|dozens?|doz)$/i.test(String(unit || '').trim()) ? '1' : 'any';
-    }
-
-    const TX_TEXT = {
-      purchase: { help: 'Bought or delivered. Adds to what is on hand.', qty: 'Quantity received' },
-      usage: { help: 'Used in the kitchen. Removes from what is on hand.', qty: 'Quantity used' },
-      waste: { help: 'Thrown away (spoiled, spilled, expired). Removes from what is on hand.', qty: 'Quantity thrown away' },
-      adjustment: { help: 'You counted it. On hand is SET to the figure you enter; the difference is recorded.', qty: 'Counted quantity on hand' },
-    };
     function onTxTypeChange() {
       const t = TX_TEXT[$('tx-type').value];
       const unit = $('s-unit').value.trim();
       $('tx-help').textContent = t.help;
       $('tx-qty-label').textContent = t.qty + (unit ? ` (${unit})` : '');
+      updateTxPreview();
+    }
+
+    function updateTxPreview() {
+      const it = items.find(x => x.id === parseInt($('s-id').value));
+      showTxPreview($('tx-preview'), it, $('tx-type').value, $('tx-qty').value);
+    }
+
+    // ===== Categories =====
+    function openAddCategory() {
+      $('new-category-name').value = '';
+      openSheet('cat-sheet');
+    }
+
+    async function saveCategory(btn) {
+      const name = $('new-category-name').value.trim();
+      // Nothing on the server stops a blank name, and a nameless category
+      // could never be told apart in the lists.
+      if (!name) { toast('Enter a category name', 'error'); return; }
+      await withBusy(btn, async () => {
+        await api('/api/stock/categories', { method: 'POST', body: { name } });
+        closeSheet('cat-sheet');
+        toast('Category added!');
+        await loadStock();
+      }, 'Saving…');
+    }
+
+    // ===== Mark as used =====
+    // Several items at once under one purpose: POST /api/stock/usage, open to
+    // cashiers too (ordinary kitchen work). The server checks every line again
+    // and refuses the whole lot if any would go below zero.
+    let usageItems = [];
+
+    function openUsage() {
+      usageItems = [];
+      $('usage-purpose').value = '';
+      $('usage-item-search').value = '';
+      $('usage-item-suggestions').style.display = 'none';
+      renderUsageItems();
+      openSheet('usage-sheet');
+    }
+
+    // Suggestions stay open while there is something typed: on a phone there is
+    // no hover, and hiding them on blur (as the desktop does) would swallow the
+    // tap that picks one.
+    $('usage-item-search').addEventListener('input', () => {
+      const q = $('usage-item-search').value.toLowerCase().trim();
+      const box = $('usage-item-suggestions');
+      if (!q) { box.style.display = 'none'; return; }
+      const alreadyAdded = new Set(usageItems.map(u => u.stock_item_id));
+      const matches = items.filter(s =>
+        !alreadyAdded.has(s.id) && (s.name.toLowerCase().includes(q) || (s.category_name || '').toLowerCase().includes(q))
+      ).slice(0, 8);
+      box.innerHTML = matches.length
+        ? matches.map(s => `<div class="s-opt" onclick="addUsageItem(${s.id})">
+            <span><b>${escapeHtml(s.name)}</b> <small style="color:var(--ink-soft);">(${escapeHtml(s.category_name || 'N/A')})</small></span>
+            <small style="color:var(--ink-soft);white-space:nowrap;">${s.quantity} ${escapeHtml(s.unit || '')} available</small>
+          </div>`).join('')
+        : '<div class="s-opt" style="color:var(--ink-soft);">No items found</div>';
+      box.style.display = 'block';
+    });
+
+    function addUsageItem(id) {
+      const item = items.find(s => s.id === id);
+      if (!item) return;
+      usageItems.push({
+        stock_item_id: item.id,
+        name: item.name,
+        unit: item.unit,
+        available: item.quantity,
+        quantity: 1,
+      });
+      $('usage-item-search').value = '';
+      $('usage-item-suggestions').style.display = 'none';
+      renderUsageItems();
+    }
+
+    function removeUsageItem(idx) {
+      usageItems.splice(idx, 1);
+      renderUsageItems();
+    }
+
+    function renderUsageItems() {
+      const body = $('usage-items-body');
+      const btn = $('usage-submit-btn');
+      if (usageItems.length === 0) {
+        body.innerHTML = '';
+        $('usage-empty').style.display = 'block';
+        btn.disabled = true;
+        return;
+      }
+      $('usage-empty').style.display = 'none';
+      btn.disabled = false;
+      body.innerHTML = usageItems.map((item, idx) => {
+        const whole = qtyStep(item.unit) === '1';
+        return `<div class="use-row">
+          <div class="u-name"><div class="list-title">${escapeHtml(item.name)}</div>
+            <div class="list-meta">${item.available} ${escapeHtml(item.unit || '')} available</div></div>
+          <input type="number" value="${item.quantity}" min="0" max="${item.available}" step="${qtyStep(item.unit)}"
+            inputmode="${whole ? 'numeric' : 'decimal'}" aria-label="Used quantity of ${escapeHtml(item.name)}"
+            oninput="usageItems[${idx}].quantity = parseFloat(this.value) || 0">
+          <span class="list-meta" style="min-width:28px;">${escapeHtml(item.unit || '')}</span>
+          <button class="u-x" onclick="removeUsageItem(${idx})" aria-label="Remove ${escapeHtml(item.name)}">×</button>
+        </div>`;
+      }).join('');
+    }
+
+    async function submitUsage(btn) {
+      const purpose = $('usage-purpose').value.trim();
+      if (usageItems.length === 0) return;
+
+      const valid = usageItems.filter(i => i.quantity > 0);
+      if (valid.length === 0) { toast('Enter quantities for at least one item', 'error'); return; }
+
+      const overstock = valid.find(i => i.quantity > i.available);
+      if (overstock) {
+        toast(`Cannot use more than available: ${overstock.name} (${overstock.available} ${overstock.unit})`, 'error');
+        return;
+      }
+
+      await withBusy(btn, async () => {
+        await api('/api/stock/usage', {
+          method: 'POST',
+          body: {
+            items: valid.map(i => ({ stock_item_id: i.stock_item_id, quantity: i.quantity })),
+            purpose: purpose || 'General usage',
+          },
+        });
+        toast(`${valid.length} item(s) marked as used!`);
+        usageItems = [];
+        closeSheet('usage-sheet');
+        await loadStock();
+      }, 'Saving…');
+
+      // withBusy always re-enables the button in its finally. renderUsageItems()
+      // owns the real enabled state (empty list => disabled), so re-assert it:
+      // after a success the list is empty and the button must go back to
+      // disabled; after a failure the list still has rows so it stays tappable.
+      renderUsageItems();
     }
 
     // ===== Held stock (cart reservations) =====
     // Listing holds is open to any logged-in user; releasing someone else's hold
     // is adminOnly on the server, so the Release button is rendered for admins
-    // only — this page already runs read-only for a cashier, and a button that
-    // can only ever return 403 is worse than a line of text saying who can.
+    // only — a button that can only ever return 403 is worse than a line of
+    // text saying who can, and the list itself still answers "who is holding
+    // the last cake?" for everybody.
 
     // Relative age, e.g. "2h 14m". parseDbDate() (mobile.js) tags the SQLite
     // timestamp as UTC first; subtracting a raw string would read 5h30m out in
@@ -640,7 +1325,7 @@
     function renderHolds() {
       const note = $('holds-note');
       const list = $('holds-list');
-      const isAdmin = currentUser.role === 'admin';
+      const admin = isAdmin();
       renderUnreportedControl();
 
       if (!holds.length) {
@@ -686,9 +1371,9 @@
           ${claimLines(claim)}
           ${claim.kind === 'disposal'
             ? '<div class="list-meta">Approve or reject the disposal request</div>'
-            : isAdmin
-            ? `<button class="btn btn-danger btn-sm" style="margin-top:8px;" onclick="releaseStockHold(${h.id}, this)">Release</button>`
-            : '<div class="list-meta">Admin needed to release</div>'}
+            : admin
+            ? `<button class="btn btn-danger btn-sm" style="margin-top:8px;min-height:44px;" onclick="releaseStockHold(${h.id}, this)">Release</button>`
+            : '<div class="list-meta">Admin only</div>'}
         </div>`;
       }).join('');
     }
@@ -714,7 +1399,7 @@
       await withBusy(btn, async () => {
         await api(`/api/pos/reservations/${id}`, { method: 'DELETE' });
         toast(`Released ${h.quantity} x ${name}`);
-        load();
+        await loadStock();
       }, 'Releasing…');
     }
 
@@ -734,7 +1419,7 @@
     async function loadUnreportedPreview() {
       // adminOnly on the server, exactly like the release and the per-row
       // Release button, so a cashier is never asked for it.
-      if (currentUser.role !== 'admin') { unreportedPreview = null; return; }
+      if (!isAdmin()) { unreportedPreview = null; return; }
       try {
         unreportedPreview = await api('/api/pos/reservations/unreported');
       } catch (err) {
@@ -767,7 +1452,7 @@
     function renderUnreportedControl() {
       const box = $('holds-bulk');
       if (!box) return;
-      if (currentUser.role !== 'admin') { box.innerHTML = ''; return; }
+      if (!isAdmin()) { box.innerHTML = ''; return; }
       const wrap = (inner) => `<div style="background:white;padding:0 14px 12px;font-size:0.76rem;color:var(--ink-soft);border-bottom:1px solid var(--line);">${inner}</div>`;
       if (!unreportedPreview) {
         box.innerHTML = wrap('Could not check which holds are unreported — tap Refresh to try again.');
@@ -781,7 +1466,7 @@
       const holdWord = `hold${p.count === 1 ? '' : 's'}`;
       const cartWord = `cart${p.carts === 1 ? '' : 's'}`;
       box.innerHTML = wrap(
-        `<button class="btn btn-outline btn-sm" id="holds-sweep" onclick="releaseUnreportedHolds(this)">Release ${p.count} unreported ${holdWord} (${p.carts} ${cartWord})</button>`
+        `<button class="btn btn-outline btn-sm" id="holds-sweep" style="min-height:44px;" onclick="releaseUnreportedHolds(this)">Release ${p.count} unreported ${holdWord} (${p.carts} ${cartWord})</button>`
         + `<div style="margin-top:6px;">Cleanup tool: carts no till has reported for over ${p.threshold_minutes} minutes with no parked bill behind them — abandoned part-way through ringing up. Parked bills and carts a till is checking in for are never touched.</div>`
       );
     }
@@ -821,18 +1506,18 @@
           // released NOTHING, so say what happened and reload the list.
           if (err && err.data && err.data.needs_refresh) {
             toast(err.message, 'error');
-            load();
+            await loadStock();
             return;
           }
           throw err;
         }
         const gone = res.already_gone ? ` ${res.already_gone} had already gone.` : '';
         toast(`Released ${res.released} hold${res.released === 1 ? '' : 's'} from ${res.carts} cart${res.carts === 1 ? '' : 's'}.${gone}`);
-        load();
+        await loadStock();
       }, 'Releasing…');
     }
 
-    load();
+    init();
   </script>
 </body>
 </html>

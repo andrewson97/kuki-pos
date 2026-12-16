@@ -291,7 +291,7 @@
             .slip img { display: block; margin: 0 auto 2px; max-width: 45mm; max-height: 22mm; }
             .slip pre { font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.15; margin: 0; padding: 0 1mm; white-space: pre-wrap; text-align: left; }
           </style></head><body>
-            <div class="slip">${logoHtml}<pre>${text}</pre></div>
+            <div class="slip">${logoHtml}<pre>${esc(text)}</pre></div>
           </body></html>
         `);
         w.document.close();
@@ -302,7 +302,8 @@
       };
 
       document.getElementById('btn-print-kitchen').onclick = async () => {
-        const res = await api(`/api/pos/bills/${id}/receipt`);
+        // print=0: only the text; the counter printer is for the customer copy.
+        const res = await api(`/api/pos/bills/${id}/receipt?print=0`);
         await printOneSlip(res.kitchen_text, false);
       };
       document.getElementById('btn-print-customer').onclick = async () => {

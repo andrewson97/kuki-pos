@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#e83e8c">
+  <title>KUKI · Income</title>
+  <link rel="icon" href="/public/img/kuki_logo.png">
+  <link rel="stylesheet" href="/public/css/mobile.css">
+  <style>
+    .filters input { min-height: 44px; }
+    .list-item .btn-sm { min-height: 44px; }
+    .list-amount.green { color: var(--green); }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <a href="/m" class="back">‹</a>
+    <h1>Other Income</h1>
+    <a href="/income?desktop=1" class="right">Desktop</a>
+  </div>
+  <div class="filters">
+    <input type="date" id="inc-start" aria-label="From">
+    <input type="date" id="inc-end" aria-label="To">
+  </div>
+
+  <div class="container" style="padding-top:12px;">
+    <div class="stat-tile" style="margin-bottom:10px;">
+      <div class="label">Total (filtered)</div>
+      <div class="val green" id="inc-total">…</div>
+    </div>
+    <!-- Recording and deleting income are admin-only in the API (the page is
+         admin-only in the desktop menu), so a cashier who lands here can look
+         but is told why there is no + button. -->
+    <div class="list-meta" id="admin-note" style="display:none;margin-bottom:10px;">Only an admin can record or delete income.</div>
+  </div>
+
+  <div id="income-list"><div class="empty">Loading…</div></div>
+
+  <button class="fab" id="add-btn" style="display:none;" onclick="openAdd()" aria-label="Add income">+</button>
+
+  <div class="sheet" id="add-sheet" onclick="if(event.target===this)closeSheet('add-sheet')">
+    <div class="sheet-inner">
+      <div class="sheet-handle"></div>
+      <h3>Add income</h3>
+      <div class="field">
+        <label>Source</label>
+        <input type="text" id="inc-source" placeholder="e.g., Catering, Refund">
+      </div>
+      <div class="field">
+        <label>Amount (Rs.)</label>
+        <input type="number" id="inc-amount" step="any" min="0" inputmode="decimal">
+      </div>
+      <div class="field">
+        <label>Description</label>
+        <input type="text" id="inc-desc">
+      </div>
+      <div class="field">
+        <label>Date</label>
+        <input type="date" id="inc-date">
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-outline" onclick="closeSheet('add-sheet')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveIncome(this)">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/public/js/mobile.js"></script>
+  <script>
+    let isAdmin = false;
+
+    async function load() {
+      await bootMobile();
+      isAdmin = currentUser?.role === 'admin';
+      $('add-btn').style.display = isAdmin ? 'block' : 'none';
+      $('admin-note').style.display = isAdmin ? 'none' : 'block';
+      // Same default window as the desktop: the first of this month to today
+      // (business day, so a 2 a.m. look still counts as yesterday's month).
+      const today = todayISO();
+      $('inc-start').value = today.substring(0, 8) + '01';
+      $('inc-end').value = today;
+      $('inc-date').value = today;
+      $('inc-start').addEventListener('change', loadIncome);
+      $('inc-end').addEventListener('change', loadIncome);
+      loadIncome();
+    }
+
+    async function loadIncome() {
+      try {
+        const params = new URLSearchParams();
+        if ($('inc-start').value) params.set('start_date', $('inc-start').value);
+        if ($('inc-end').value) params.set('end_date', $('inc-end').value);
+        const items = await api(`/api/income?${params}`);
+        $('inc-total').textContent = fmt(items.reduce((s, i) => s + i.amount, 0));
+        renderList(items);
+      } catch (err) { toast(err.message, 'error'); }
+    }
+
+    function renderList(items) {
+      if (!items.length) { $('income-list').innerHTML = '<div class="empty">No income records</div>'; return; }
+      $('income-list').innerHTML = items.map(i => `
+        <div class="list-item">
+          <div class="list-head">
+            <span class="list-title">${escapeHtml(i.source || '-')}</span>
+            <span class="list-amount green">${fmt(i.amount)}</span>
+          </div>
+          ${i.description ? `<div class="list-meta" style="color:var(--ink);">${escapeHtml(i.description)}</div>` : ''}
+          <div class="list-meta">${formatDate(i.income_date)} · by ${escapeHtml(i.user_name || '-')}</div>
+          ${isAdmin ? `<div class="btn-row" style="margin-top:8px;">
+            <button class="btn btn-danger btn-sm" onclick="deleteIncome(this, ${i.id})">Delete</button>
+          </div>` : ''}
+        </div>`).join('');
+    }
+
+    function openAdd() {
+      $('inc-source').value = '';
+      $('inc-amount').value = '';
+      $('inc-desc').value = '';
+      $('inc-date').value = todayISO();
+      openSheet('add-sheet');
+    }
+
+    async function saveIncome(btn) {
+      const source = $('inc-source').value.trim();
+      const amount = parseFloat($('inc-amount').value);
+      // The desktop sends whatever is typed and lets the database refuse a blank
+      // amount with a generic error; say what is missing instead. This income is
+      // added to net profit, so a nameless or zero row only muddies the reports.
+      if (!source) { toast('Enter a source', 'error'); return; }
+      if (!amount || amount <= 0) { toast('Enter an amount', 'error'); return; }
+      await withBusy(btn, async () => {
+        await api('/api/income', {
+          method: 'POST',
+          body: {
+            source,
+            amount,
+            description: $('inc-desc').value,
+            income_date: $('inc-date').value,
+          },
+        });
+        closeSheet('add-sheet');
+        toast('Income recorded!');
+        await loadIncome();
+      }, 'Saving…');
+    }
+
+    async function deleteIncome(btn, id) {
+      if (!confirm('Delete this income record?')) return;
+      await withBusy(btn, async () => {
+        await api(`/api/income/${id}`, { method: 'DELETE' });
+        toast('Income deleted');
+        await loadIncome();
+      }, 'Deleting…');
+    }
+
+    load();
+  </script>
+</body>
+</html>

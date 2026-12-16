@@ -3,7 +3,7 @@ import { getDb } from "../db/database";
 import { canSeeDashboardMoney, getUser } from "../middleware/auth";
 import { todayDate } from "../utils/helpers";
 import { getStockAlerts } from "../services/stock";
-import { costOfGoods, money, moneyReceivedByMethod, salesSummary } from "../services/sales";
+import { costOfGoods, money, moneyReceivedByMethod, netProfit, salesSummary } from "../services/sales";
 
 const dashboard = new Hono();
 
@@ -71,7 +71,8 @@ dashboard.get("/stats", (c) => {
         cost_of_goods: todayCost!.total_cost,
         gross_profit: money(todaySales.net_sales - todayCost!.total_cost),
         expenses: todayExpenses.total,
-        net_profit: money(todaySales.net_sales - todayCost!.total_cost - todayExpenses.total),
+        // The one net-profit formula (services/sales.ts), as on every report.
+        net_profit: netProfit(today, today, todaySales.net_sales, todayCost!.total_cost).net_profit,
         by_payment: moneyReceivedByMethod(today, today),
       }
     : { bill_count: todaySales.bill_count };

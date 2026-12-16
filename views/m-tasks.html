@@ -8,7 +8,7 @@
   <link rel="icon" href="/public/img/kuki_logo.png">
   <link rel="stylesheet" href="/public/css/mobile.css">
   <style>
-    .task { background: white; border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 12px; }
+    .task { background: white; border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; display: flex; align-items: center; gap: 12px; min-height: 56px; }
     .task.done { background: #f0fdf4; }
     .check { width: 32px; height: 32px; border: 2.5px solid #cbd5e1; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
     .task.done .check { background: var(--green); border-color: var(--green); color: white; }
@@ -16,9 +16,23 @@
     .task .title { font-weight: 600; font-size: 0.95rem; }
     .task.done .title { text-decoration: line-through; color: var(--ink-soft); }
     .task .meta { font-size: 0.75rem; color: var(--ink-soft); margin-top: 2px; }
+    .task .done-by { color: var(--green); font-weight: 500; }
     .section-header { font-weight: 700; color: white; padding: 14px 16px; border-radius: 12px; margin: 14px 0 10px; display: flex; justify-content: space-between; }
     .section-header.opening { background: linear-gradient(135deg, var(--amber), #d97706); }
     .section-header.closing { background: linear-gradient(135deg, var(--indigo), #4338ca); }
+    /* Admin: every task, active or not, with edit and delete. */
+    .manage-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .manage-row:last-child { border-bottom: none; }
+    .manage-row .m-body { flex: 1; min-width: 0; }
+    .manage-row .m-title { font-weight: 600; font-size: 0.92rem; }
+    .manage-row.inactive .m-title { color: var(--ink-soft); }
+    .manage-row .m-meta { font-size: 0.75rem; color: var(--ink-soft); margin-top: 3px; }
+    .manage-row .btn { width: auto; min-width: 44px; min-height: 44px; }
+    .cat-tag { display: inline-block; font-size: 0.65rem; padding: 2px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+    .cat-tag.opening { background: #fef3c7; color: #92400e; }
+    .cat-tag.closing { background: #e0e7ff; color: #3730a3; }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0 14px; min-height: 44px; }
+    .toggle-row input { width: 24px; height: 24px; accent-color: var(--pink); }
   </style>
 </head>
 <body>
@@ -29,18 +43,62 @@
   </div>
   <div class="container" id="tasks-root"><div class="empty">Loading…</div></div>
 
+  <!-- Admin only: shown by load() once the role is known. -->
+  <div class="container" id="admin-panel" style="display:none;">
+    <div class="card">
+      <h2>Manage tasks</h2>
+      <div id="all-tasks-list"></div>
+    </div>
+  </div>
+  <button class="fab" id="add-fab" style="display:none;" onclick="showAddTask()" aria-label="Add task">+</button>
+
+  <div class="sheet" id="task-sheet" onclick="if(event.target===this)closeSheet('task-sheet')">
+    <div class="sheet-inner">
+      <div class="sheet-handle"></div>
+      <h3 id="task-sheet-title">Add task</h3>
+      <input type="hidden" id="task-id">
+      <div class="field">
+        <label for="task-category">List</label>
+        <select id="task-category">
+          <option value="opening">🌅 Opening — start of shift</option>
+          <option value="closing">🌙 Closing — end of shift</option>
+        </select>
+      </div>
+      <div class="field"><label for="task-title">Title</label><input type="text" id="task-title" placeholder="e.g., Clean coffee machine"></div>
+      <div class="field"><label for="task-desc">Description (optional)</label><textarea id="task-desc" rows="2" placeholder="Any extra notes for the cashier"></textarea></div>
+      <div class="field"><label for="task-order">Order</label><input type="number" id="task-order" value="0" step="1" min="0" inputmode="numeric"></div>
+      <label class="toggle-row" for="task-active"><span>Active</span><input type="checkbox" id="task-active" checked></label>
+      <div class="btn-row">
+        <button class="btn btn-outline" onclick="closeSheet('task-sheet')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveTask(this)">Save</button>
+      </div>
+    </div>
+  </div>
+
   <script src="/public/js/mobile.js"></script>
   <script>
+    let allTasksCache = [];
+
     async function load() {
       await bootMobile();
       const tasks = await api('/api/tasks');
+      const isAdmin = currentUser.role === 'admin';
       if (!tasks.length) {
-        $('tasks-root').innerHTML = `<div class="empty">No daily tasks set up yet${currentUser.role === 'admin' ? '. Use the desktop view to add some.' : '.'}</div>`;
-        return;
+        $('tasks-root').innerHTML = `<div class="empty">No daily tasks set up yet${isAdmin ? '. Add some with the + button.' : '. Ask the admin to add tasks.'}</div>`;
+      } else {
+        const opening = tasks.filter(t => (t.category || 'opening') === 'opening');
+        const closing = tasks.filter(t => t.category === 'closing');
+        $('tasks-root').innerHTML = section('🌅 Opening', 'opening', opening) + section('🌙 Closing', 'closing', closing);
       }
-      const opening = tasks.filter(t => (t.category || 'opening') === 'opening');
-      const closing = tasks.filter(t => t.category === 'closing');
-      $('tasks-root').innerHTML = section('🌅 Opening', 'opening', opening) + section('🌙 Closing', 'closing', closing);
+
+      // Managing the list (add, edit, deactivate, delete) is the admin's, as on
+      // the desktop; /api/tasks/all and every write are adminOnly on the server.
+      if (isAdmin) {
+        $('admin-panel').style.display = 'block';
+        $('add-fab').style.display = 'block';
+        allTasksCache = await api('/api/tasks/all');
+        renderAdminTasks();
+      }
     }
 
     function section(label, cls, tasks) {
@@ -54,11 +112,25 @@
           <div class="body">
             <div class="title">${escapeHtml(t.title)}</div>
             ${t.description ? `<div class="meta">${escapeHtml(t.description)}</div>` : ''}
-            ${isDone ? `<div class="meta">Done by ${escapeHtml(t.completed_by_name || '-')} at ${formatTime(t.completed_at)}</div>` : ''}
+            ${isDone ? `<div class="meta done-by">Done by ${escapeHtml(t.completed_by_name || '-')} at ${formatTime(t.completed_at)}</div>` : ''}
           </div>
         </div>`;
       }).join('');
       return `<div class="section-header ${cls}"><span>${label}</span><span>${done}/${tasks.length} · ${pct}%</span></div>${items}`;
+    }
+
+    function renderAdminTasks() {
+      $('all-tasks-list').innerHTML = allTasksCache.map(t => {
+        const cat = t.category === 'closing' ? 'closing' : 'opening';
+        return `<div class="manage-row${t.is_active ? '' : ' inactive'}">
+          <div class="m-body">
+            <div class="m-title">${escapeHtml(t.title)}</div>
+            <div class="m-meta"><span class="cat-tag ${cat}">${cat}</span> #${Number(t.display_order) || 0}${t.is_active ? '' : ' · Inactive'}</div>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="editTask(${t.id})">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteTask(${t.id}, this)" aria-label="Delete">&times;</button>
+        </div>`;
+      }).join('') || '<div class="empty">No tasks yet</div>';
     }
 
     // The whole row is the button here, so `row` is the element withBusy guards.
@@ -72,7 +144,64 @@
         await load();
       });
     }
-    load();
+
+    // A new task goes to the end of the list by default, as on the desktop.
+    function showAddTask() {
+      $('task-sheet-title').textContent = 'Add task';
+      $('task-id').value = '';
+      $('task-title').value = '';
+      $('task-desc').value = '';
+      $('task-order').value = allTasksCache.length;
+      $('task-active').checked = true;
+      $('task-category').value = 'opening';
+      openSheet('task-sheet');
+    }
+
+    function editTask(id) {
+      const t = allTasksCache.find(x => x.id === id);
+      if (!t) return;
+      $('task-sheet-title').textContent = 'Edit task';
+      $('task-id').value = t.id;
+      $('task-title').value = t.title;
+      $('task-desc').value = t.description || '';
+      $('task-order').value = t.display_order || 0;
+      $('task-active').checked = !!t.is_active;
+      $('task-category').value = t.category || 'opening';
+      openSheet('task-sheet');
+    }
+
+    // Same body as the desktop. (A new task always starts active on the server;
+    // the switch only takes effect on an edit.)
+    async function saveTask(btn) {
+      const id = $('task-id').value;
+      const title = $('task-title').value.trim();
+      if (!title) { toast('Title required', 'error'); return; }
+      const body = {
+        title,
+        description: $('task-desc').value.trim(),
+        display_order: parseInt($('task-order').value) || 0,
+        is_active: $('task-active').checked,
+        category: $('task-category').value,
+      };
+      await withBusy(btn, async () => {
+        if (id) await api(`/api/tasks/${id}`, { method: 'PUT', body });
+        else await api('/api/tasks', { method: 'POST', body });
+        closeSheet('task-sheet');
+        toast('Saved');
+        await load();
+      }, 'Saving…');
+    }
+
+    async function deleteTask(id, btn) {
+      if (!confirm('Delete this task? Completion history will also be removed.')) return;
+      await withBusy(btn, async () => {
+        await api(`/api/tasks/${id}`, { method: 'DELETE' });
+        toast('Deleted');
+        await load();
+      }, '…');
+    }
+
+    load().catch(err => toast(err.message, 'error'));
   </script>
 </body>
 </html>
