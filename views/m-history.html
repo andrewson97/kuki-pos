@@ -172,7 +172,11 @@
       try {
         data = await api('/api/history/items');
       } catch (err) {
-        showDenied();
+        // Only a refusal means "admins only". Anything else (a cold start, a
+        // server error) is said as it is, with a way to try again.
+        if (err && err.status === 403) { showDenied(); return false; }
+        $('hist-summary').textContent = 'Could not load: ' + ((err && err.message) || 'error');
+        $('hist-list').innerHTML = '<div class="empty"><button class="btn btn-outline btn-sm" style="width:auto;min-height:44px;" onclick="location.reload()">Try again</button></div>';
         return false;
       }
       const products = (data.products || [])

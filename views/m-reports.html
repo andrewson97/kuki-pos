@@ -225,11 +225,13 @@
       await bootMobile();
       $('filter-date').value = todayISO();
       // Month/year pickers as on the desktop: two years back to one ahead, on
-      // the current calendar month.
-      const now = new Date();
+      // the current BUSINESS month. todayISO(), not the device clock: at 2 a.m.
+      // on the 1st the business day is still last month's, and opening on an
+      // empty new month hides the night's takings.
+      const [bizY, bizM] = todayISO().split('-').map(Number);
       $('report-month').innerHTML = MONTHS.map((m, i) =>
-        `<option value="${String(i + 1).padStart(2, '0')}"${i === now.getMonth() ? ' selected' : ''}>${m}</option>`).join('');
-      const y = now.getFullYear();
+        `<option value="${String(i + 1).padStart(2, '0')}"${i === bizM - 1 ? ' selected' : ''}>${m}</option>`).join('');
+      const y = bizY;
       let years = '';
       for (let yr = y - 2; yr <= y + 1; yr++) years += `<option value="${yr}"${yr === y ? ' selected' : ''}>${yr}</option>`;
       $('report-year').innerHTML = years;

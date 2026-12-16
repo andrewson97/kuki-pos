@@ -150,11 +150,16 @@
     async function load() {
       try {
         await bootMobile();
+        // The menu first, before anything that can fail: this page is the
+        // phone's only navigation, and a dashboard that would not load used to
+        // leave no way to reach the till.
+        if (currentUser) {
+          $('user-name').textContent = currentUser.full_name;
+          $('user-role').textContent = currentUser.role;
+          $('user-role').style.display = 'inline-block';
+          renderNav();
+        }
         const data = await api('/api/mobile/dashboard');
-        $('user-name').textContent = currentUser.full_name;
-        $('user-role').textContent = currentUser.role;
-        $('user-role').style.display = 'inline-block';
-        renderNav();
         renderHero(data.today, data.date);
         renderPending(data.pending_expenses, currentUser.role === 'admin');
         loadDisposals();
@@ -163,7 +168,10 @@
         showCashApprovals();
         showPreordersDue();
         showExpensesPending(data.pending_expenses);
-        loadDesktopStats();
+        // Every 5th minute, not every minute: /api/dashboard/stats repeats the
+        // heavy sales and stock queries just made above, for two counts and the
+        // recent bills, and the extra requests keep the fly.io machine awake.
+        if (loadCount++ % 5 === 0) loadDesktopStats();
       } catch (err) { toast(err.message, 'error'); }
     }
 
@@ -181,9 +189,13 @@
       { path: '/m/customers', icon: '👥', label: 'Customers' },
       { path: '/m/tasks', icon: '✅', label: 'Daily Tasks' },
       { group: 'Inventory' },
-      { path: '/m/products', icon: '🎂', label: 'Products', admin: true },
+      // Products and Stock stay open to cashiers here, unlike the desktop menu:
+      // the phone Stock screen is where a cashier reports waste (POST
+      // /api/disposals) and marks stock as used, and phone Products has a
+      // read-only cashier view. Both were linked for cashiers before.
+      { path: '/m/products', icon: '🎂', label: 'Products' },
       { path: '/m/recipes', icon: '📖', label: 'Recipes', admin: true },
-      { path: '/m/stock', icon: '📦', label: 'Stock', admin: true },
+      { path: '/m/stock', icon: '📦', label: 'Stock' },
       { path: '/m/history', icon: '🕓', label: 'Stock History', admin: true },
       { group: 'Finance' },
       { path: '/m/cash', icon: '💵', label: 'Cash Drawer', id: 'ql-cash' },
@@ -247,6 +259,7 @@
     // Product and customer counts and the last ten bills come from
     // /api/dashboard/stats, which already applies the same money rule per field.
     // Never fatal: the rest of the page is filled from /api/mobile/dashboard.
+    let loadCount = 0;
     async function loadDesktopStats() {
       let s;
       try { s = await api('/api/dashboard/stats'); } catch {
@@ -489,10 +502,8 @@
       return parseFloat(s.quantity) <= 0;
     }
     function countOf(n, fallback) { return typeof n === 'number' && isFinite(n) ? n : fallback; }
-    // "see Stock" only for an admin: a cashier has no Stock link to go to.
     function moreNote(total, shown) {
-      const where = currentUser && currentUser.role === 'admin' ? ' — see Stock' : '';
-      return total > shown ? `<div class="stock-more">+ ${total - shown} more${where}</div>` : '';
+      return total > shown ? `<div class="stock-more">+ ${total - shown} more — see Stock</div>` : '';
     }
 
     function stockRow(s, past) {

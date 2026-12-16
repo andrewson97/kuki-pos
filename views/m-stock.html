@@ -332,7 +332,12 @@
 
     async function init() {
       await bootMobile();
-      if (!currentUser) return;   // the auth handler is already redirecting
+      // A 401 is already redirecting to the login page, but bootMobile() also
+      // swallows a server error, so say something rather than sit on "Loading…".
+      if (!currentUser) {
+        $('stock-list').innerHTML = '<div class="empty">Could not load. <a href="" style="color:var(--pink);">Reload</a></div>';
+        return;
+      }
       renderToolbar();
       if (!isAdmin()) toast('Tap an item to report waste');
       // Wired once here, not in loadStock(): that runs again after every save,

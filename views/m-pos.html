@@ -608,6 +608,9 @@
         // Network error: let the server enforce the shift (as the counter till
         // does), rather than block selling on a read that never arrived.
         shiftBlocked = false;
+        // Nor leave an earlier red banner saying payment is blocked while the
+        // pay buttons are live: the two would contradict each other.
+        $('shift-banner').innerHTML = '';
         // shiftDrawerOpen is left exactly as it was: one failed read is no
         // evidence the drawer closed, and a beat that keeps trying is both
         // harmless and self-healing.
@@ -1489,11 +1492,14 @@
       const id = String(cartId || '');
       if (!id) return;
       if (refuseIfLocked()) return;
-      // Resuming starts a sale: an unfinished pre-order must not ride along.
-      poExpireDetour();
       // Confirm first, outside the busy guard.
       if (cart.length > 0) {
         if (!confirm('You have items in the current cart. Park the current one and switch?')) return;
+      }
+      // Resuming starts a sale: an unfinished pre-order must not ride along.
+      // After the confirm, so a cashier who says No keeps the pre-order.
+      poExpireDetour();
+      if (cart.length > 0) {
         // A park that failed has left this cart on screen: switching now would
         // throw away a real order, so stop here. parkCurrent() already said why.
         if (!await parkCurrent()) return;

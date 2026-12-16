@@ -221,7 +221,9 @@
       if (!w) { toast('Allow pop-ups for this site to print', 'error'); return; }
       await withBusy(btn, async () => {
         let res;
-        try { res = await api(`/api/pos/bills/${id}/receipt`); }
+        // print=0 for the kitchen copy: the counter printer is for the customer
+        // receipt, and the endpoint reprints that on every call without it.
+        try { res = await api(`/api/pos/bills/${id}/receipt${which === 'kitchen' ? '?print=0' : ''}`); }
         catch (err) { try { w.close(); } catch {} throw err; }
         const text = which === 'kitchen' ? res.kitchen_text : res.text;
         if (!text) { try { w.close(); } catch {} toast('Nothing to print', 'error'); return; }
@@ -235,7 +237,7 @@
             .slip img { display: block; margin: 0 auto 2px; max-width: 45mm; max-height: 22mm; }
             .slip pre { font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.15; margin: 0; padding: 0 1mm; white-space: pre-wrap; text-align: left; }
           </style></head><body>
-            <div class="slip">${logoHtml}<pre>${text}</pre></div>
+            <div class="slip">${logoHtml}<pre>${escapeHtml(text)}</pre></div>
           </body></html>
         `);
         w.document.close();

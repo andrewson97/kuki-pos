@@ -946,7 +946,9 @@
     // token is passed in where the caller already knows it.
     async function viewBillReceipt(billId, token) {
       try {
-        const res = await api(`/api/pos/bills/${billId}/receipt`);
+        // print=0: opening the receipt to look at it must not reprint it at the
+        // counter (the owner may be looking from a phone, nowhere near the shop).
+        const res = await api(`/api/pos/bills/${billId}/receipt?print=0`);
         showReceipt({ token: token == null ? null : token, headline: '', receipt: res.text || '', kitchen: res.kitchen_text || '' });
       } catch (err) {
         toast((err && err.message) || 'Could not load the receipt', 'error');
