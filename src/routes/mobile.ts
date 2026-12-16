@@ -3,7 +3,7 @@ import { getDb } from "../db/database";
 import { canSeeDashboardMoney, getUser } from "../middleware/auth";
 import { todayDate } from "../utils/helpers";
 import { getStockAlerts } from "../services/stock";
-import { costOfGoods, money, moneyReceivedByMethod, salesSummary } from "../services/sales";
+import { costOfGoods, money, moneyReceivedByMethod, netProfit, salesSummary } from "../services/sales";
 
 const mobile = new Hono();
 
@@ -80,7 +80,8 @@ mobile.get("/dashboard", (c) => {
           cost: todayCost.total_cost,
           profit: money(todaySales.net_sales - todayCost.total_cost),
           expenses_approved: todayExpensesApproved.total,
-          net: money(todaySales.net_sales - todayCost.total_cost - todayExpensesApproved.total),
+          // The one net-profit formula (services/sales.ts), as on every report.
+          net: netProfit(today, today, todaySales.net_sales, todayCost.total_cost).net_profit,
           by_payment: moneyReceivedByMethod(today, today),
         }
       : { bills: todaySales.bill_count },

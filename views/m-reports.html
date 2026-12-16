@@ -541,8 +541,6 @@
         $('report-title').textContent = 'Report — ' + formatDate(date);
         $('range-meta').style.display = 'none';
         $('range-empty').style.display = 'none';
-        $('tile-other').style.display = 'none';
-        $('r-net-note').style.display = 'none';
         $('chart-card').style.display = 'none';
         $('expcats-card').style.display = 'none';
         $('report-results').style.display = 'block';
@@ -550,7 +548,17 @@
         $('r-cost').textContent = fmt(r.cost_of_goods);
         setSigned('r-gross', r.gross_profit);
         $('r-exp').textContent = fmt(r.expenses);
-        setSigned('r-net', r.gross_profit - r.expenses);
+        // The server's net profit, the same formula as Month and Range: other
+        // income added, wastage taken off. Shown with the same tile and note.
+        $('tile-other').style.display = 'block';
+        $('r-other').textContent = fmt(r.other_income || 0);
+        setSigned('r-net', r.net_profit);
+        if (Number(r.disposal_loss) > 0) {
+          $('r-net-note').textContent = `after ${fmt(r.disposal_loss)} disposal loss`;
+          $('r-net-note').style.display = 'block';
+        } else {
+          $('r-net-note').style.display = 'none';
+        }
         $('r-disposal').textContent = fmt(r.disposal_loss || 0) + (r.disposal_count ? ` · ${r.disposal_count}` : '');
         if (r.disposals && r.disposals.length) {
           $('disposals-card').style.display = 'block';

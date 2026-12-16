@@ -64,7 +64,7 @@
           <div class="col-md-3"><div class="stat-card"><div class="stat-label">Net Sales</div><div class="stat-value" id="d-sales">-</div><div class="small text-muted" id="d-sales-note"></div></div></div>
           <div class="col-md-3"><div class="stat-card"><div class="stat-label">Bills</div><div class="stat-value" id="d-bills">-</div></div></div>
           <div class="col-md-3"><div class="stat-card"><div class="stat-label">Expenses</div><div class="stat-value" id="d-expenses">-</div></div></div>
-          <div class="col-md-3"><div class="stat-card"><div class="stat-label">Profit</div><div class="stat-value" id="d-profit">-</div></div></div>
+          <div class="col-md-3"><div class="stat-card"><div class="stat-label">Net Profit</div><div class="stat-value" id="d-profit">-</div></div></div>
         </div>
         <div class="row g-4">
           <div class="col-md-4"><div class="table-container p-3"><h6 class="fw-bold mb-1">Money received by method</h6><div id="d-payments"></div></div></div>
@@ -435,7 +435,12 @@
       document.getElementById('d-sales-note').innerHTML = salesNote(data.sales);
       document.getElementById('d-bills').textContent = data.sales.bill_count;
       document.getElementById('d-expenses').textContent = formatCurrency(data.expenses);
-      document.getElementById('d-profit').textContent = formatCurrency(data.sales.net_sales - data.expenses);
+      // The server's net profit, one formula with Monthly and Range: other
+      // income added, cost of goods, expenses and wastage taken off. This tile
+      // used to be net sales - expenses, which no other screen agreed with.
+      const dProfit = document.getElementById('d-profit');
+      dProfit.textContent = formatCurrency(data.net_profit);
+      dProfit.style.color = data.net_profit >= 0 ? '#28a745' : '#dc3545';
 
       renderMoneyReceived('d-payments', data.by_payment);
 

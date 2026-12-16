@@ -278,3 +278,46 @@ export function moneyReceivedByMethod(start: string, end: string): MoneyReceived
   for (const r of byMethod.values()) r.total = money(r.sales + r.deposits - r.refunds);
   return [...byMethod.values()].sort((a, b) => b.total - a.total);
 }
+
+// ---------------------------------------------------------------------------
+// Net profit: ONE formula for every screen that shows it.
+//
+//   net profit = (net sales + other income) - cost of goods
+//                - approved expenses - disposal (wastage) loss
+//
+// The monthly and range reports already used this. The daily report, the
+// desktop dashboard and the phone dashboard each had their own (one left out
+// wastage and other income, one left out cost of goods), so the same day showed
+// three different "net profit" figures. The owner chose this one for all of
+// them (Dec 2026).
+// ---------------------------------------------------------------------------
+export interface NetProfit {
+  other_income: number;
+  total_income: number;
+  expenses: number;
+  disposal_loss: number;
+  disposal_count: number;
+  net_profit: number;
+}
+
+export function netProfit(start: string, end: string, netSales: number, costOfGoodsTotal: number): NetProfit {
+  const db = getDb();
+  const income = db.query(
+    "SELECT COALESCE(SUM(amount), 0) AS total FROM income WHERE income_date >= ? AND income_date <= ?"
+  ).get(start, end) as { total: number };
+  const expenses = db.query(
+    "SELECT COALESCE(SUM(amount), 0) AS total FROM expenses WHERE expense_date >= ? AND expense_date <= ? AND status = 'approved'"
+  ).get(start, end) as { total: number };
+  const disposals = db.query(
+    "SELECT COALESCE(SUM(cost_loss), 0) AS total, COUNT(*) AS count FROM product_disposals WHERE business_date >= ? AND business_date <= ?"
+  ).get(start, end) as { total: number; count: number };
+  const totalIncome = money(netSales + income.total);
+  return {
+    other_income: money(income.total),
+    total_income: totalIncome,
+    expenses: money(expenses.total),
+    disposal_loss: money(disposals.total),
+    disposal_count: disposals.count,
+    net_profit: money(totalIncome - costOfGoodsTotal - expenses.total - disposals.total),
+  };
+}
