@@ -239,6 +239,10 @@ input, select, textarea, button { font-family: inherit; font-size: inherit; }
      out of reach, once the cart got long. 92dvh is 92% of what is actually on
      screen now. The vh line stays for browsers without dvh. */
   max-height: 92vh;
+  /* Older phone browsers have no dvh (Chrome 108 / Samsung Internet 21):
+     they keep this line instead, --app-h being the visible height measured
+     by public/js/mobile.js. Browsers with dvh use the next line. */
+  max-height: calc(var(--app-h, 100vh) * 0.92);
   max-height: 92dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -277,5 +281,7 @@ input, select, textarea, button { font-family: inherit; font-size: inherit; }
 
 /* While a sheet is open the page behind it neither scrolls nor pulls to
    refresh: a swipe meant to close the sheet used to reload the page instead. */
-html:has(.sheet.open), html:has(.sheet.open) body { overflow: hidden; overscroll-behavior-y: none; }
+/* .sheet-open is set by public/js/mobile.js rather than matched with
+   html:has(.sheet.open), which older phone browsers do not understand. */
+html.sheet-open, html.sheet-open body { overflow: hidden; overscroll-behavior-y: none; }
 .sheet-handle { width: 44px; height: 5px; }

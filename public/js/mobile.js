@@ -243,3 +243,26 @@ function closeSheet(id) {
   document.addEventListener('touchend', endDrag);
   document.addEventListener('touchcancel', endDrag);
 })();
+
+// ===== For older phone browsers =====
+// --app-h: the height actually visible right now (address bar included or
+// not), for browsers without the dvh unit; see .sheet-inner in mobile.css.
+// Android fires resize as the address bar slides in and out.
+(function () {
+  const setH = () => document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px');
+  setH();
+  window.addEventListener('resize', setH);
+  window.addEventListener('orientationchange', setH);
+})();
+// .sheet-open on <html> while any sheet is open, so the page behind stops
+// scrolling and pulling to refresh (mobile.css). Watched rather than set in
+// openSheet()/closeSheet(), because some pages open or close a sheet by
+// toggling its class directly.
+(function () {
+  const sync = () => document.documentElement.classList.toggle('sheet-open', !!document.querySelector('.sheet.open'));
+  const start = () => {
+    new MutationObserver(sync).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true });
+    sync();
+  };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();

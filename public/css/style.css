@@ -191,15 +191,17 @@ body {
    filled with its category's soft colour and dark text; picking one rings it
    and steps the others back. "All" is a warm charcoal. */
 .cat-pill.cat { background: var(--cat); border-color: var(--cat); color: #3a3330; }
-.cat-pill.cat:hover { color: #3a3330; border-color: color-mix(in srgb, var(--cat) 60%, #3a3330); }
+.cat-pill.cat:hover { color: #3a3330; border-color: var(--cat-edge); }
 .cat-pill.all { background: #5b524d; border-color: #5b524d; color: #fff; }
 .cat-pill.all:hover { color: #fff; border-color: #3a3330; }
 .category-tabs.picking .cat-pill:not(.active) { opacity: 0.55; }
-.cat-pill.active.cat, .cat-pill.active.all { box-shadow: 0 0 0 2px #fff, 0 0 0 4px color-mix(in srgb, var(--cat, #5b524d) 70%, #3a3330); }
-/* Its cards: a light wash of the colour, a deeper top edge, dark price. */
-.product-card.tinted { background: color-mix(in srgb, var(--cat) 30%, white); border-color: color-mix(in srgb, var(--cat) 75%, white); box-shadow: inset 0 4px 0 color-mix(in srgb, var(--cat) 80%, #3a3330); }
-.product-card.tinted:hover { border-color: color-mix(in srgb, var(--cat) 70%, #3a3330); box-shadow: inset 0 4px 0 color-mix(in srgb, var(--cat) 80%, #3a3330), 0 4px 12px rgba(0,0,0,0.10); }
-.product-card.tinted .product-price { color: color-mix(in srgb, var(--cat) 35%, #2b2522); }
+.cat-pill.active.cat, .cat-pill.active.all { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--cat-edge, #3a3330); }
+/* Its cards: a light wash of the colour, a deeper top edge, dark price. The
+   shades are plain colours from catVars() in views/pos.html, not color-mix(),
+   which older browsers drop (the whole rule goes, leaving white cards). */
+.product-card.tinted { background: var(--cat-bg); border-color: var(--cat-line); box-shadow: inset 0 4px 0 var(--cat-edge); }
+.product-card.tinted:hover { border-color: var(--cat-edge); box-shadow: inset 0 4px 0 var(--cat-edge), 0 4px 12px rgba(0,0,0,0.10); }
+.product-card.tinted .product-price { color: var(--cat-ink); }
 
 .cat-sections {
   display: grid;

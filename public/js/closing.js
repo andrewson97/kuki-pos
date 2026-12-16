@@ -72,7 +72,7 @@ window.Closing = (() => {
       .cc-diff-pos { color: #d97706; font-weight: 700; }
       .cc-cat { background: #f9fafb; font-weight: 700; font-size: 0.78rem; color: #374151; }
       .cc-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 12px; }
-      .cc-dialog { background: #fff; border-radius: 12px; padding: 16px; width: 100%; max-width: 560px; max-height: 90vh; max-height: 90dvh; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
+      .cc-dialog { background: #fff; border-radius: 12px; padding: 16px; width: 100%; max-width: 560px; max-height: 90vh; max-height: calc(var(--app-h, 100vh) * 0.90); max-height: 90dvh; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
       .cc-dialog label { display: block; font-size: 0.82rem; font-weight: 600; margin: 8px 0 3px; }
       .cc-charge { margin-top: 8px; padding: 8px 10px; border: 1px dashed #fca5a5; border-radius: 8px; background: #fff; }
       .cc-charge label.cc-opt { display: flex; align-items: center; gap: 6px; font-weight: 600; margin: 4px 0; font-size: 0.88rem; }
@@ -109,7 +109,7 @@ window.Closing = (() => {
         .cc-denoms { gap: 8px 12px; }
         .cc-denoms .cc-input { max-width: none; }
         .cc-overlay { align-items: flex-end; padding: 0; }
-        .cc-dialog { max-width: none; max-height: 92vh; max-height: 92dvh; border-radius: 18px 18px 0 0; padding: 18px 16px calc(22px + env(safe-area-inset-bottom, 0px)); }
+        .cc-dialog { max-width: none; max-height: 92vh; max-height: calc(var(--app-h, 100vh) * 0.92); max-height: 92dvh; border-radius: 18px 18px 0 0; padding: 18px 16px calc(22px + env(safe-area-inset-bottom, 0px)); }
       }
     `;
     document.head.appendChild(s);
