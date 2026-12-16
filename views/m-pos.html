@@ -116,8 +116,19 @@
     .cart-item .ci-rm, .po-rm { min-width: 44px; min-height: 44px; }
     /* All products, no search: grouped under a heading per category, as on the
        counter till. The heading spans the whole grid row. */
-    .cat-section-title { grid-column: 1 / -1; margin: 4px 3px -1px; font-size: 0.72rem; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.08em; }
-    .cat-section-title small { font-weight: 600; opacity: 0.8; }
+    /* Category colours. Each category has one (catColor()): its pill at the top
+       is filled with it, and its product cards carry a tint of it with a solid
+       top edge. That is what tells the categories apart in the All view, so the
+       grid needs no heading rows between them — those rows cost a line of
+       screen per category. --cat is set per element. */
+    .pill.cat { background: var(--cat); color: white; }
+    .pill.cat .n { opacity: 0.8; }
+    .pill.all { background: #374151; color: white; }
+    /* One category chosen: it gets a ring, the others step back. */
+    .cat-strip.picking .pill:not(.active) { opacity: 0.45; }
+    .cat-strip .pill.active { box-shadow: 0 0 0 2px white, 0 0 0 4px var(--cat, #374151); }
+    .prod-card.tinted { background: color-mix(in srgb, var(--cat) 11%, white); border-color: color-mix(in srgb, var(--cat) 35%, white); box-shadow: inset 0 4px 0 var(--cat); }
+    .prod-card.tinted .price { color: var(--cat); filter: brightness(0.85); }
     /* Cart line: name and line total on top, unit price and the qty controls
        under it, so 44px buttons still fit a 360px screen. */
     .cart-item { flex-wrap: wrap; }
@@ -740,12 +751,34 @@
       visible.forEach(p => { counts[p.category] = (counts[p.category] || 0) + 1; });
       const cats = sortCategoriesPOS(Object.keys(counts));
       const pills = [{key: '', label: 'All', n: visible.length}, ...cats.map(c => ({key: c, label: c, n: counts[c]}))];
-      $('cat-strip').innerHTML = pills.map(p => `
-        <button class="pill ${activeCat === p.key ? 'active' : ''}" onclick="setCat('${p.key.replace(/'/g, "\\'")}')">${escapeHtml(p.label)} <span style="opacity:.7;font-size:.7rem;">${p.n}</span></button>
-      `).join('');
+      $('cat-strip').classList.toggle('picking', !!activeCat);
+      $('cat-strip').innerHTML = pills.map(p => {
+        const colour = p.key ? ` cat" style="--cat:${catColor(p.key)}` : ' all';
+        return `<button class="pill${activeCat === p.key ? ' active' : ''}${colour}" onclick="setCat('${p.key.replace(/'/g, "\\'")}')">${escapeHtml(p.label)} <span class="n" style="font-size:.7rem;">${p.n}</span></button>`;
+      }).join('');
     }
 
     function setCat(c) { activeCat = c; renderCats(); renderProducts(); }
+
+    // ===== Category colours =====
+    // Picked from a fixed palette by the category's place in the admin's
+    // category order, counting EVERY category on the till (sold out or not), so
+    // a colour does not move when something sells out. Ten colours that read
+    // well with white text and stay apart from each other; no red, which on
+    // this screen means low stock. Only a new category, or a change to the
+    // category order, can shift colours.
+    const CAT_PALETTE = ['#2563eb', '#16a34a', '#ea580c', '#7c3aed', '#0d9488', '#b45309', '#4f46e5', '#0891b2', '#4d7c0f', '#be185d'];
+    let catColorMap = null, catColorKey = '';
+    function catColor(cat) {
+      const all = sortCategoriesPOS([...new Set(products.map(p => p.category))]);
+      const key = all.join(' ');
+      if (key !== catColorKey) {
+        catColorMap = {};
+        all.forEach((c, i) => { catColorMap[c] = CAT_PALETTE[i % CAT_PALETTE.length]; });
+        catColorKey = key;
+      }
+      return catColorMap[cat] || '#6b7280';
+    }
 
     function renderProducts() {
       const q = $('prod-search').value.toLowerCase().trim();
@@ -781,20 +814,20 @@
         const portionLine = !p.portion ? '' : (portionOut
           ? `<div style="font-size:0.6rem;font-weight:700;color:#2563eb;line-height:1.15;">Open ${escapeHtml(portionLimit(p).ingredient_name || 'ingredient')}</div>`
           : `<div style="font-size:0.6rem;font-weight:700;color:#2563eb;line-height:1.15;">${p.portion.servings_left} left in opened</div>`);
-        return `<div class="prod-card" onclick="addToCart(${p.id})" style="position:relative;${portionOut ? 'opacity:0.5;' : ''}">${badge}<div class="name">${escapeHtml(p.name)}</div>${priceHtml}${portionLine}</div>`;
+        return `<div class="prod-card tinted" onclick="addToCart(${p.id})" style="position:relative;--cat:${catColor(p.category)};${portionOut ? 'opacity:0.5;' : ''}">${badge}<div class="name">${escapeHtml(p.name)}</div>${priceHtml}${portionLine}</div>`;
       };
-      // Viewing All with no search: grouped under category headings in the
-      // admin's order, as on the counter till. A chosen category or a search
-      // is already narrow, so that stays one flat grid.
+      // Viewing All with no search: kept together by category in the admin's
+      // order, as on the counter till, but with no heading rows — each
+      // category's colour (catColor()) marks where it starts and ends. A chosen
+      // category or a search is already narrow, so that stays as it comes.
       if (activeCat || q) {
         $('product-grid').innerHTML = filtered.map(card).join('');
         return;
       }
       const groups = {};
       filtered.forEach(p => { (groups[p.category] = groups[p.category] || []).push(p); });
-      $('product-grid').innerHTML = sortCategoriesPOS(Object.keys(groups)).map(cat =>
-        `<div class="cat-section-title">${escapeHtml(cat)} <small>(${groups[cat].length})</small></div>${groups[cat].map(card).join('')}`
-      ).join('');
+      $('product-grid').innerHTML = sortCategoriesPOS(Object.keys(groups))
+        .map(cat => groups[cat].map(card).join('')).join('');
     }
 
     function addToCart(id) {
