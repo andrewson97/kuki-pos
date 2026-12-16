@@ -749,9 +749,31 @@
       visible.forEach(p => { counts[p.category] = (counts[p.category] || 0) + 1; });
       const cats = sortCategories(Object.keys(counts));
       const pills = [{ key: '', label: 'All', count: visible.length }, ...cats.map(c => ({ key: c, label: c, count: counts[c] }))];
+      document.getElementById('category-tabs').classList.toggle('picking', !!activeCategory);
       document.getElementById('category-tabs').innerHTML = pills.map(p => `
-        <button type="button" class="cat-pill ${activeCategory === p.key ? 'active' : ''}" onclick="selectCategory('${p.key.replace(/'/g, "\\'")}')">${p.label} <span class="cat-count">${p.count}</span></button>
+        <button type="button" class="cat-pill ${activeCategory === p.key ? 'active' : ''} ${p.key ? 'cat' : 'all'}" style="${p.key ? `--cat:${catColor(p.key)}` : ''}" onclick="selectCategory('${p.key.replace(/'/g, "\\'")}')">${p.label} <span class="cat-count">${p.count}</span></button>
       `).join('');
+    }
+
+    // ===== Category colours =====
+    // Same palette and rule as the phone till (views/m-pos.html catColor()):
+    // by the category's place in the admin's category order, counting every
+    // category on the till so a colour does not move when something sells
+    // out. Soft, muted colours (the owner's palette) with dark text; no strong
+    // red, which on this screen means low stock. The colour is what tells the
+    // categories apart in the All view, so it needs no boxed sections with
+    // headings, which pushed the grid below the fold on a PC.
+    const CAT_PALETTE = ['#D7A49A', '#B5BFA1', '#A4B1BA', '#E4C9B6', '#C3B4CC', '#E3D3A4', '#A8C3BC', '#C9A3B1', '#B3B8D6', '#E1DAD3'];
+    let catColorMap = null, catColorKey = '';
+    function catColor(cat) {
+      const all = sortCategories([...new Set(products.map(p => p.category))]);
+      const key = JSON.stringify(all);
+      if (key !== catColorKey) {
+        catColorMap = {};
+        all.forEach((c, i) => { catColorMap[c] = CAT_PALETTE[i % CAT_PALETTE.length]; });
+        catColorKey = key;
+      }
+      return catColorMap[cat] || '#adb5bd';
     }
 
     function selectCategory(key) {
@@ -916,7 +938,7 @@
           ? `<div style="font-size:0.7rem;font-weight:700;color:#0d6efd;">Open ${escapeHtml(portionLimit(p).ingredient_name || 'ingredient')}</div>`
           : `<div title="${portion.servings_left} more can be made from what is opened" style="font-size:0.7rem;font-weight:700;color:#0d6efd;">${portion.servings_left} left in opened</div>`);
         return `
-        <div class="product-card" onclick="addToCart(${p.id})" style="position:relative;${portionOut ? 'opacity:0.5;' : ''}">
+        <div class="product-card tinted" onclick="addToCart(${p.id})" style="position:relative;--cat:${catColor(p.category)};${portionOut ? 'opacity:0.5;' : ''}">
           ${badge}
           <div class="product-name">${p.name}</div>
           ${priceHtml}${portionLine}
@@ -929,19 +951,17 @@
         return;
       }
 
-      // When viewing All (no specific category selected), group with headers.
-      // When a category is selected or user is searching, flat grid.
+      // Viewing All (no category, no search): kept together by category in the
+      // admin's order, in ONE grid, each category's colour marking where it
+      // starts and ends. It used to be a boxed section with a heading per
+      // category, which took so much room the till needed scrolling on a PC.
+      // A chosen category or a search is already narrow: as it comes.
       if (activeCategory || search) {
         container.innerHTML = `<div class="product-grid">${filtered.map(card).join('')}</div>`;
       } else {
         const groups = {};
         filtered.forEach(p => { (groups[p.category] = groups[p.category] || []).push(p); });
-        container.innerHTML = `<div class="cat-sections">${sortCategories(Object.keys(groups)).map(cat => `
-          <div class="cat-section">
-            <h6 class="cat-section-title">${cat} <small class="text-muted">(${groups[cat].length})</small></h6>
-            <div class="product-grid">${groups[cat].map(card).join('')}</div>
-          </div>
-        `).join('')}</div>`;
+        container.innerHTML = `<div class="product-grid">${sortCategories(Object.keys(groups)).map(cat => groups[cat].map(card).join('')).join('')}</div>`;
       }
     }
 

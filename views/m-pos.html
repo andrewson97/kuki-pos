@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#e83e8c">
+  <meta name="theme-color" content="#B4736A">
   <title>KUKI · POS</title>
   <link rel="icon" href="/public/img/kuki_logo.png">
   <link rel="stylesheet" href="/public/css/mobile.css">
@@ -33,14 +33,20 @@
     /* The cart tray: a floating bar that says what is in the cart (count, the
        lines in brief, the total) so the cashier can check an order without
        opening the sheet, and bumps when a product lands in it. */
-    .cart-bar { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(135deg, var(--pink) 0%, var(--pink-dark) 100%); color: white; min-height: 60px; padding: 8px 10px 8px 8px; border-radius: 16px; display: flex; align-items: center; gap: 10px; box-shadow: 0 8px 22px rgba(232, 62, 140, 0.38); z-index: 50; cursor: pointer; }
+    .cart-bar { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(135deg, var(--pink) 0%, var(--pink-dark) 100%); color: white; min-height: 60px; padding: 8px 10px 8px 8px; border-radius: 16px; display: flex; align-items: center; gap: 8px; box-shadow: 0 8px 22px rgba(180, 115, 106, 0.38); z-index: 50; cursor: pointer; }
     .cart-bar:active { transform: scale(0.985); }
     .cart-bar .count { flex: 0 0 auto; min-width: 40px; height: 40px; padding: 0 8px; border-radius: 12px; background: white; color: var(--pink); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.05rem; }
     .cart-bar .cb-main { flex: 1; min-width: 0; line-height: 1.25; }
     .cart-bar .cb-title { font-weight: 700; font-size: 0.95rem; white-space: nowrap; }
     .cart-bar .cb-lines { font-size: 0.75rem; opacity: 0.92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .cart-bar .total { flex: 0 0 auto; font-weight: 800; font-size: 1.1rem; white-space: nowrap; }
+    .cart-bar .total { flex: 0 0 auto; font-weight: 800; font-size: 1.02rem; white-space: nowrap; }
     .cart-bar .cb-go { flex: 0 0 auto; font-size: 1.5rem; line-height: 1; opacity: 0.85; margin-left: -4px; }
+    .cart-bar .cb-held { position: relative; flex: 0 0 auto; width: 48px; height: 44px; padding: 0; border-radius: 12px; border: 1.5px solid rgba(255,255,255,0.6); background: rgba(255,255,255,0.16); color: white; font-size: 0.66rem; font-weight: 700; line-height: 1.1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .cart-bar .cb-held .cb-held-ico { font-size: 0.95rem; }
+    .cart-bar .cb-held:active { background: rgba(255,255,255,0.3); }
+    .cart-bar #held-count { position: absolute; top: -7px; right: -7px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: white; color: var(--pink); font-size: 0.7rem; font-weight: 800; line-height: 20px; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,0.25); }
+    .cart-bar.tray-empty .cb-held { border-color: var(--line); background: #f9fafb; color: var(--ink); }
+    .cart-bar.tray-empty #held-count { background: var(--pink); color: white; }
     .cart-bar.tray-empty { background: white; color: var(--ink-soft); box-shadow: 0 4px 14px rgba(0,0,0,0.10); border: 1px solid var(--line); }
     .cart-bar.tray-empty .count { background: #f3f4f6; color: var(--ink-soft); }
     .cart-bar.tray-empty .cb-title { color: var(--ink); }
@@ -112,8 +118,7 @@
        44px tall: a mis-tap at the till is a wrong line on a customer's bill. */
     .btn-sm { min-height: 44px; }
     .pill { min-height: 40px; }
-    .cart-item .qbtn { width: 44px; height: 44px; }
-    .cart-item .ci-rm, .po-rm { min-width: 44px; min-height: 44px; }
+    .po-rm { min-width: 44px; min-height: 44px; }
     /* All products, no search: grouped under a heading per category, as on the
        counter till. The heading spans the whole grid row. */
     /* Category colours. Each category has one (catColor()): its pill at the top
@@ -121,19 +126,40 @@
        top edge. That is what tells the categories apart in the All view, so the
        grid needs no heading rows between them — those rows cost a line of
        screen per category. --cat is set per element. */
-    .pill.cat { background: var(--cat); color: white; }
-    .pill.cat .n { opacity: 0.8; }
-    .pill.all { background: #374151; color: white; }
+    .pill.cat { background: var(--cat); color: #3a3330; }
+    .pill.cat .n { opacity: 0.7; }
+    .pill.all { background: #5b524d; color: white; }
     /* One category chosen: it gets a ring, the others step back. */
-    .cat-strip.picking .pill:not(.active) { opacity: 0.45; }
-    .cat-strip .pill.active { box-shadow: 0 0 0 2px white, 0 0 0 4px var(--cat, #374151); }
-    .prod-card.tinted { background: color-mix(in srgb, var(--cat) 11%, white); border-color: color-mix(in srgb, var(--cat) 35%, white); box-shadow: inset 0 4px 0 var(--cat); }
-    .prod-card.tinted .price { color: var(--cat); filter: brightness(0.85); }
-    /* Cart line: name and line total on top, unit price and the qty controls
-       under it, so 44px buttons still fit a 360px screen. */
-    .cart-item { flex-wrap: wrap; }
-    .cart-item .ci-top { display: flex; justify-content: space-between; gap: 8px; width: 100%; align-items: baseline; }
-    .cart-item .ci-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; }
+    .cat-strip.picking .pill:not(.active) { opacity: 0.55; }
+    .cat-strip .pill.active { box-shadow: 0 0 0 2px white, 0 0 0 4px color-mix(in srgb, var(--cat, #5b524d) 70%, #3a3330); }
+    /* Soft colours: a light wash of the colour on the card, a deeper edge so
+       the card still has a shape, and dark text (pastel text would not read). */
+    .prod-card.tinted { background: color-mix(in srgb, var(--cat) 30%, white); border-color: color-mix(in srgb, var(--cat) 75%, white); box-shadow: inset 0 4px 0 color-mix(in srgb, var(--cat) 80%, #3a3330); }
+    .prod-card.tinted .price { color: color-mix(in srgb, var(--cat) 35%, #2b2522); }
+    /* One row per cart line: name (unit price under it) | − qty + | line total
+       | ×. Two rows a line, 44px buttons and roomy gaps showed only three or
+       four lines at a time. */
+    .cart-item { display: grid; grid-template-columns: minmax(0, 1fr) auto auto 30px; gap: 6px; align-items: center; padding: 6px 0; }
+    .cart-item .ci-title { font-size: 0.86rem; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .cart-item .ci-each { font-size: 0.7rem; }
+    .cart-item .ci-qty { gap: 4px; }
+    .cart-item .qbtn { width: 34px; height: 34px; font-size: 1rem; border-radius: 8px; }
+    .cart-item .qn { min-width: 20px; }
+    .cart-item .ci-total { min-width: 0; font-size: 0.86rem; white-space: nowrap; }
+    .cart-item .ci-rm { min-width: 30px; min-height: 34px; padding: 0; font-size: 1.2rem; }
+    .sum-row { padding: 2px 0; font-size: 0.86rem; }
+    .sum-row.total { padding: 6px 0; margin-top: 4px; }
+    .disc-row input { min-height: 32px; padding: 2px 6px; }
+    /* Order type: label and the two choices on one line. */
+    .opt-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+    .opt-row .opt-label { flex: 0 0 auto; width: 64px; font-size: 0.72rem; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.06em; }
+    .opt-row .btn { flex: 1; min-height: 38px; padding: 6px 8px; font-size: 0.85rem; }
+    .cart-field { margin: 8px 0 0; }
+    .cart-field > label { font-size: 0.72rem; margin-bottom: 3px; }
+    .cart-field .cust-row input { padding: 8px 10px; }
+    .cart-field .cust-row .cust-new { min-height: 38px; }
+    .cart-extras { display: flex; gap: 6px; margin-top: 8px; }
+    .cart-extras .btn { flex: 1; min-height: 38px; padding: 6px 8px; font-size: 0.82rem; }
     /* Pinned to the top of the cart sheet while the lines scroll under it, so
        Park and Clear are always on screen however long the cart gets. */
     .cart-head { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; padding: 6px 0; position: sticky; top: -14px; z-index: 2; background: white; border-bottom: 1px solid var(--line); box-shadow: 0 -16px 0 white; }
@@ -162,11 +188,6 @@
   <div class="topbar">
     <a href="/m" class="back">‹</a>
     <h1 id="title-bar">POS · <span id="token-badge">#---</span></h1>
-    <!-- Always there, as the counter till's Held button is: parked bills are
-         shared by every till, so with none showing here the cashier still has
-         to be able to open the list and re-read it. The count shows only when
-         there is something parked. -->
-    <button class="right" id="held-btn" onclick="openHeld()" style="flex:0 0 auto;background:rgba(255,255,255,0.18);border:none;color:white;padding:0 12px;margin:0;min-height:40px;border-radius:999px;font-size:0.85rem;opacity:1;">⏸ Held<span id="held-count" style="display:none;margin-left:6px;background:white;color:var(--pink);border-radius:999px;padding:0 7px;font-weight:700;">0</span></button>
     <a href="/pos?desktop=1" class="right" style="margin-left:8px;">Desktop</a>
   </div>
 
@@ -182,9 +203,10 @@
       <input type="text" id="prod-search" placeholder="Search products…">
       <!-- Pre-order: an order taken now for a future day. Here, outside the
            cart sheet, because the commonest pre-order is a birthday cake with
-           NOTHING rung up. The cart sheet has its own button for converting
-           what is already rung up. The badge is pre-order work already due. -->
-      <button class="btn btn-outline btn-sm po-btn" id="open-preorder" onclick="openPreorder()">&#128197; Pre-order</button>
+           NOTHING rung up, so this one always starts BLANK. The cart sheet has
+           its own button for converting what is already rung up. The badge is
+           pre-order work already due. -->
+      <button class="btn btn-outline btn-sm po-btn" id="open-preorder" onclick="openPreorder({ blank: true })">&#128197; Pre-order</button>
       <a class="badge warning po-due" id="preorder-due" href="/m/preorders" style="display:none;"></a>
     </div>
     <div class="cat-strip" id="cat-strip"></div>
@@ -229,6 +251,12 @@
       <div class="cb-lines" id="cart-lines"></div>
     </div>
     <div class="total" id="cart-total">-</div>
+    <!-- Held bills, in the tray beside the cart they come back into. Always
+         there, as the counter till's Held button is: parked bills are shared by
+         every till, so with none showing here the cashier still has to be able
+         to open the list. Its own tap: it must not also open the cart. The
+         count shows only when something is parked. -->
+    <button type="button" class="cb-held" id="held-btn" onclick="event.stopPropagation(); openHeld()" aria-label="Held bills"><span class="cb-held-ico">&#9208;</span>Held<span id="held-count" style="display:none;">0</span></button>
     <span class="cb-go">&rsaquo;</span>
   </div>
 
@@ -251,7 +279,7 @@
            shown only while a hold sync is failing on the network. -->
       <div class="sync-offline" style="border-radius:8px;padding:6px 10px;margin:0 0 8px;font-weight:500;font-size:0.78rem;">The server could not be reached to hold stock for this cart. The cart is kept and the till keeps retrying.</div>
       <div id="cart-items"></div>
-      <div style="margin-top:14px;">
+      <div style="margin-top:6px;">
         <div class="sum-row"><span>Subtotal</span><span id="s-subtotal">-</span></div>
         <div class="sum-row" id="s-savings-row" style="display:none;color:var(--red);"><span>Item discounts</span><span id="s-savings">-</span></div>
         <!-- One discount, typed as a % or as an amount; only the amount is
@@ -270,15 +298,13 @@
       <!-- Dine in or takeaway: recorded on the bill, printed on both slips, and
            it decides which packing (boxes, cups) leaves stock. Each sale starts
            on Settings' default; see setOrderType(). -->
-      <div class="field" style="margin-top:14px;">
-        <label>Order</label>
-        <div class="btn-row">
-          <button type="button" class="btn btn-outline" id="ot-takeaway" onclick="setOrderType('takeaway')">&#128717; Takeaway</button>
-          <button type="button" class="btn btn-outline" id="ot-dine_in" onclick="setOrderType('dine_in')">&#127869; Dine in</button>
-        </div>
+      <div class="opt-row">
+        <span class="opt-label">Order</span>
+        <button type="button" class="btn btn-outline" id="ot-takeaway" onclick="setOrderType('takeaway')">&#128717; Takeaway</button>
+        <button type="button" class="btn btn-outline" id="ot-dine_in" onclick="setOrderType('dine_in')">&#127869; Dine in</button>
       </div>
 
-      <div class="field" style="margin-top:14px;">
+      <div class="field cart-field">
         <label>Customer (optional)</label>
         <div class="cust-row">
           <input type="text" id="cust-search" placeholder="Search by name or phone" autocomplete="off">
@@ -292,13 +318,15 @@
       <!-- The other way into the pre-order sheet: turn what is already rung up
            into an order for a future day. Converting releases this cart's stock
            holds, because a pre-order reserves nothing. -->
+      <div class="cart-extras">
       <button class="btn btn-outline" id="cart-preorder" onclick="openPreorder()"
-              style="margin-top:14px;border-color:var(--pink);color:var(--pink);font-size:0.9rem;">&#128197; Make this a pre-order (collect later)</button>
+              style="border-color:var(--pink);color:var(--pink);">&#128197; Pre-order</button>
 
       <!-- Pre-payment slip. Dashed outline keeps it clearly apart from the solid
            payment buttons below: it takes no money and completes no sale. -->
       <button class="btn btn-outline" id="print-proforma" onclick="printProforma(this)" disabled
-              style="margin-top:8px;border-style:dashed;font-size:0.9rem;">Print bill (before payment)</button>
+              style="border-style:dashed;">&#129534; Print bill</button>
+      </div>
 
       <div class="sale-status" id="sale-status" style="display:none;"></div>
       <div class="btn-row" style="margin-top:8px;">
@@ -763,15 +791,18 @@
     // ===== Category colours =====
     // Picked from a fixed palette by the category's place in the admin's
     // category order, counting EVERY category on the till (sold out or not), so
-    // a colour does not move when something sells out. Ten colours that read
-    // well with white text and stay apart from each other; no red, which on
-    // this screen means low stock. Only a new category, or a change to the
+    // a colour does not move when something sells out. Ten soft, muted
+    // colours (the owner's choice: ivory / nude / dusty rose / sage / baby blue
+    // and their kin), so pills and cards carry dark text; no strong red, which
+    // on this screen means low stock. Only a new category, or a change to the
     // category order, can shift colours.
-    const CAT_PALETTE = ['#2563eb', '#16a34a', '#ea580c', '#7c3aed', '#0d9488', '#b45309', '#4f46e5', '#0891b2', '#4d7c0f', '#be185d'];
+    // dusty rose, sage, baby blue, nude, lavender, butter, seafoam, mauve,
+    // periwinkle, ivory: most distinct first, ivory (closest to white) last.
+    const CAT_PALETTE = ['#D7A49A', '#B5BFA1', '#A4B1BA', '#E4C9B6', '#C3B4CC', '#E3D3A4', '#A8C3BC', '#C9A3B1', '#B3B8D6', '#E1DAD3'];
     let catColorMap = null, catColorKey = '';
     function catColor(cat) {
       const all = sortCategoriesPOS([...new Set(products.map(p => p.category))]);
-      const key = all.join(' ');
+      const key = JSON.stringify(all);
       if (key !== catColorKey) {
         catColorMap = {};
         all.forEach((c, i) => { catColorMap[c] = CAT_PALETTE[i % CAT_PALETTE.length]; });
@@ -975,19 +1006,17 @@
       $('cart-items').innerHTML = cart.map((i, idx) => {
         const hasDisc = i.original_price && i.original_price > i.unit_price;
         return `<div class="cart-item">
-          <div class="ci-top">
-            <div class="ci-title ci-name">${escapeHtml(i.product_name)}</div>
-            <div class="ci-total">${fmt(i.quantity * i.unit_price)}</div>
-          </div>
-          <div class="ci-bottom">
+          <div class="ci-name">
+            <div class="ci-title">${escapeHtml(i.product_name)}</div>
             <div class="ci-each">${hasDisc ? `<s>${fmt(i.original_price)}</s> <span style="color:var(--red);">${fmt(i.unit_price)}</span>` : fmt(i.unit_price)} each</div>
-            <div class="ci-qty">
-              <button class="qbtn" onclick="qty(${idx}, -1)" aria-label="One fewer">−</button>
-              <span class="qn">${i.quantity}</span>
-              <button class="qbtn" onclick="qty(${idx}, 1)" aria-label="One more">+</button>
-              <button class="ci-rm" onclick="rm(${idx})" aria-label="Remove line">×</button>
-            </div>
           </div>
+          <div class="ci-qty">
+            <button class="qbtn" onclick="qty(${idx}, -1)" aria-label="One fewer">−</button>
+            <span class="qn">${i.quantity}</span>
+            <button class="qbtn" onclick="qty(${idx}, 1)" aria-label="One more">+</button>
+          </div>
+          <div class="ci-total">${fmt(i.quantity * i.unit_price)}</div>
+          <button class="ci-rm" onclick="rm(${idx})" aria-label="Remove line">×</button>
         </div>`;
       }).join('');
     }
@@ -1875,8 +1904,8 @@
       const b = $('cart-preorder');
       if (!b) return;
       b.innerHTML = $('po-sheet').classList.contains('open')
-        ? '&larr; Back to the pre-order'
-        : '&#128197; Make this a pre-order (collect later)';
+        ? '&larr; Back to pre-order'
+        : '&#128197; Pre-order';
     }
 
     function custSearch() {
@@ -2959,7 +2988,13 @@
       toast('Search the customer by name or phone, or tap + New. Your order is kept.');
     }
 
-    function openPreorder() {
+    // opts.blank: start with one empty line instead of copying the cart. The
+    // top-of-till button passes it. On the phone the cart is out of sight
+    // behind the tray, so copying it there pulled in lines nobody could see
+    // (a cart left from earlier, or one restored after a reload) and the order
+    // seemed to add a cake by itself. The cart sheet's own Pre-order button,
+    // pressed while looking at the cart, still converts it.
+    function openPreorder(opts) {
       // Starting a pre-order is refused while a sale is saving or unanswered.
       if (refuseIfLocked()) return;
       poHideError();
@@ -2969,7 +3004,8 @@
       const already = $('po-sheet').classList.contains('open');
       closeSheet('cart-sheet');
       if (!already) {
-        poSeedLines();
+        if (opts && opts.blank) poLines = [poBlankLine()];
+        else poSeedLines();
         // No default collection date on purpose: a guessed day silently books
         // the cake for the wrong one, and this is the field the whole order
         // hangs on.

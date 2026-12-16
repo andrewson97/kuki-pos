@@ -1,6 +1,9 @@
 :root {
-  --pink: #e83e8c;
-  --pink-dark: #d63384;
+  /* The accent: a deep dusty rose from the owner's palette (ivory, nude, dusty
+     rose, sage, baby blue). Deeper than the swatch (#D7A49A) so white text on
+     buttons and the top bar still reads. The variable keeps its old name. */
+  --pink: #B4736A;
+  --pink-dark: #9C5F57;
   --bg: #f6f6f8;
   --card: #ffffff;
   --ink: #1f2937;
@@ -162,7 +165,7 @@ input, select, textarea, button { font-family: inherit; font-size: inherit; }
   color: white;
   border: none;
   font-size: 1.8rem; font-weight: 300;
-  box-shadow: 0 6px 18px rgba(232, 62, 140, 0.4);
+  box-shadow: 0 6px 18px rgba(180, 115, 106, 0.4);
   cursor: pointer;
   z-index: 50;
 }
