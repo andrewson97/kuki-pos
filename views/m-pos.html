@@ -9,21 +9,28 @@
   <link rel="stylesheet" href="/public/css/mobile.css">
   <style>
     body { padding-bottom: 76px; }
-    .search-row { padding: 10px 12px; background: white; border-bottom: 1px solid var(--line); position: sticky; top: 60px; z-index: 8; }
-    .search-row input { width: 100%; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 10px; }
-    .cat-strip { display: flex; gap: 6px; padding: 8px 12px; overflow-x: auto; background: white; border-bottom: 1px solid var(--line); position: sticky; top: 116px; z-index: 7; }
+    /* Search, Pre-order and the category pills stick together right under the
+       top bar. One sticky block, not two with hard-coded offsets: those offsets
+       (60px / 116px) never matched the bar's real height, so the rows slid
+       under it and each other. */
+    .pos-sticky { position: sticky; top: var(--topbar-h); z-index: 8; background: white; border-bottom: 1px solid var(--line); }
+    .search-row { display: flex; gap: 6px; align-items: center; padding: 6px 8px 0; }
+    .search-row input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 10px; }
+    .cat-strip { display: flex; gap: 6px; padding: 6px 8px; overflow-x: auto; }
     .cat-strip::-webkit-scrollbar { display: none; }
     .pill { flex-shrink: 0; padding: 6px 12px; border-radius: 999px; background: #f3f4f6; color: var(--ink); font-size: 0.85rem; font-weight: 600; border: none; cursor: pointer; }
     .pill.active { background: var(--pink); color: white; }
-    .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; padding: 10px 8px; }
-    .prod-card { background: white; border: 1px solid var(--line); border-radius: 10px; padding: 16px 8px 12px; min-height: 84px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; cursor: pointer; }
+    /* Four cards to a row on a 360px phone (five on a wider one): the till is
+       mostly this grid, and three to a row showed too few products. */
+    .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 5px; padding: 6px; }
+    .prod-card { background: white; border: 1px solid var(--line); border-radius: 9px; padding: 12px 3px 5px; min-height: 58px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-align: center; cursor: pointer; }
     .prod-card:active { transform: scale(0.96); }
-    .prod-card .name { font-weight: 700; font-size: 0.9rem; line-height: 1.25; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-    .prod-card .price { font-weight: 600; color: var(--pink); font-size: 0.8rem; }
+    .prod-card .name { font-weight: 700; font-size: 0.78rem; line-height: 1.2; word-break: break-word; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .prod-card .price { font-weight: 600; color: var(--pink); font-size: 0.72rem; }
     .prod-card .price s { color: var(--ink-soft); font-size: 0.68rem; font-weight: 500; margin-right: 3px; display: block; }
 
     /* Sticky cart bar */
-    .cart-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--pink); color: white; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 -4px 12px rgba(0,0,0,0.15); z-index: 50; cursor: pointer; }
+    .cart-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--pink); color: white; min-height: 52px; padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; justify-content: space-between; box-shadow: 0 -4px 12px rgba(0,0,0,0.15); z-index: 50; cursor: pointer; }
     .cart-bar.empty { background: #cbd5e1; color: #6b7280; }
     .cart-bar .count { background: white; color: var(--pink); border-radius: 999px; padding: 2px 10px; font-weight: 700; font-size: 0.85rem; margin-right: 10px; }
     .cart-bar .total { font-weight: 700; }
@@ -54,9 +61,10 @@
        it over this one lets the cashier choose a customer and come back to a
        half-typed cake order without losing a keystroke. */
     #po-sheet { z-index: 95; }
-    .po-entry { background: white; padding: 10px 12px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
-    .po-entry .po-btn { flex: 1; min-width: 0; border-color: var(--pink); color: var(--pink); font-size: 0.88rem; }
-    .po-entry .po-due { flex: 0 0 auto; text-decoration: none; font-weight: 700; }
+    /* Pre-order sits in the search row as a compact button (it used to take a
+       whole row of its own above the grid). */
+    .search-row .po-btn { flex: 0 0 auto; width: auto; height: 40px; min-height: 40px; padding: 0 10px; border-color: var(--pink); color: var(--pink); font-size: 0.85rem; white-space: nowrap; }
+    .search-row .po-due { flex: 0 0 auto; text-decoration: none; font-weight: 700; }
     /* One line of the order. Stacked, so a long cake description has the full
        360px width and the two number fields still sit side by side under it. */
     .po-line { border-bottom: 1px solid var(--line); padding: 10px 0; }
@@ -96,14 +104,16 @@
     .cart-item .ci-rm, .po-rm { min-width: 44px; min-height: 44px; }
     /* All products, no search: grouped under a heading per category, as on the
        counter till. The heading spans the whole grid row. */
-    .cat-section-title { grid-column: 1 / -1; margin: 6px 4px -2px; font-size: 0.78rem; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.08em; }
+    .cat-section-title { grid-column: 1 / -1; margin: 4px 3px -1px; font-size: 0.72rem; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.08em; }
     .cat-section-title small { font-weight: 600; opacity: 0.8; }
     /* Cart line: name and line total on top, unit price and the qty controls
        under it, so 44px buttons still fit a 360px screen. */
     .cart-item { flex-wrap: wrap; }
     .cart-item .ci-top { display: flex; justify-content: space-between; gap: 8px; width: 100%; align-items: baseline; }
     .cart-item .ci-bottom { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; }
-    .cart-head { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; }
+    /* Pinned to the top of the cart sheet while the lines scroll under it, so
+       Park and Clear are always on screen however long the cart gets. */
+    .cart-head { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; padding: 6px 0; position: sticky; top: -14px; z-index: 2; background: white; border-bottom: 1px solid var(--line); box-shadow: 0 -16px 0 white; }
     .cart-head h3 { margin: 0; flex: 1; min-width: 0; }
     .cart-head .cart-actions { display: flex; gap: 6px; }
     .cart-head .cart-actions button { width: auto; flex: 0 0 auto; padding: 0 14px; }
@@ -131,7 +141,7 @@
          shared by every till, so with none showing here the cashier still has
          to be able to open the list and re-read it. The count shows only when
          there is something parked. -->
-    <button class="right" id="held-btn" onclick="openHeld()" style="background:rgba(255,255,255,0.18);border:none;color:white;padding:0 14px;min-height:36px;border-radius:999px;font-size:0.85rem;">⏸ Held<span id="held-count" style="display:none;margin-left:6px;background:white;color:var(--pink);border-radius:999px;padding:0 7px;font-weight:700;">0</span></button>
+    <button class="right" id="held-btn" onclick="openHeld()" style="flex:0 0 auto;background:rgba(255,255,255,0.18);border:none;color:white;padding:0 12px;margin:0;min-height:40px;border-radius:999px;font-size:0.85rem;opacity:1;">⏸ Held<span id="held-count" style="display:none;margin-left:6px;background:white;color:var(--pink);border-radius:999px;padding:0 7px;font-weight:700;">0</span></button>
     <a href="/pos?desktop=1" class="right" style="margin-left:8px;">Desktop</a>
   </div>
 
@@ -142,21 +152,19 @@
        with every sheet closed. Filled by renderSaleStatus(). -->
   <div id="sale-banner"></div>
 
-  <div class="search-row">
-    <input type="text" id="prod-search" placeholder="Search products…">
+  <div class="pos-sticky">
+    <div class="search-row">
+      <input type="text" id="prod-search" placeholder="Search products…">
+      <!-- Pre-order: an order taken now for a future day. Here, outside the
+           cart sheet, because the commonest pre-order is a birthday cake with
+           NOTHING rung up. The cart sheet has its own button for converting
+           what is already rung up. The badge is pre-order work already due. -->
+      <button class="btn btn-outline btn-sm po-btn" id="open-preorder" onclick="openPreorder()">&#128197; Pre-order</button>
+      <a class="badge warning po-due" id="preorder-due" href="/m/preorders" style="display:none;"></a>
+    </div>
+    <div class="cat-strip" id="cat-strip"></div>
   </div>
-  <div class="cat-strip" id="cat-strip"></div>
 
-  <!-- Pre-order: an order taken now for a future day. It lives here, above the
-       grid and outside the cart sheet, because the commonest pre-order is a
-       birthday cake with NOTHING rung up - the cart sheet will not even open on
-       an empty cart, so an entry point in there alone would be unreachable. The
-       cart sheet has its own button for the other case (converting what is
-       already rung up). The badge is pre-order work already due. -->
-  <div class="po-entry">
-    <button class="btn btn-outline btn-sm po-btn" id="open-preorder" onclick="openPreorder()">&#128197; Pre-order &mdash; collect later</button>
-    <a class="badge warning po-due" id="preorder-due" href="/m/preorders" style="display:none;"></a>
-  </div>
   <!-- What the counter till puts in the badge's tooltip, written out: a phone
        has no hover. -->
   <a id="preorder-due-detail" href="/m/preorders" style="display:none;background:white;padding:0 12px 8px;font-size:0.74rem;color:var(--ink-soft);border-bottom:1px solid var(--line);"></a>
@@ -741,15 +749,15 @@
         const low = p.track_stock && p.stock_reorder_level > 0 && avail <= p.stock_reorder_level;
         const heldTag = heldElsewhere > 0 ? ` <span style="opacity:0.75;font-weight:600;">&#9208;${heldElsewhere}</span>` : '';
         const badge = !p.track_stock ? '' : (low
-          ? `<div style="position:absolute;top:2px;right:2px;background:#dc2626;color:white;font-size:0.78rem;padding:3px 9px;border-radius:999px;font-weight:800;box-shadow:0 2px 5px rgba(220,38,38,0.4);">${avail}${heldTag}</div>`
+          ? `<div style="position:absolute;top:2px;right:2px;background:#dc2626;color:white;font-size:0.66rem;padding:1px 6px;border-radius:999px;font-weight:800;box-shadow:0 2px 5px rgba(220,38,38,0.4);">${avail}${heldTag}</div>`
           : `<div style="position:absolute;top:2px;right:2px;background:rgba(31,41,55,0.78);color:white;font-size:0.58rem;padding:1px 5px;border-radius:999px;font-weight:700;">${avail}${heldTag}</div>`);
         // Made from an opened ingredient: a line under the price with the
         // servings left, or the card greyed out naming what to open. Still
         // tappable — addToCart() offers to open one. Same as the desktop till.
         const portionOut = p.portion && p.portion.servings_left <= 0;
         const portionLine = !p.portion ? '' : (portionOut
-          ? `<div style="font-size:0.66rem;font-weight:700;color:#2563eb;">Open ${escapeHtml(portionLimit(p).ingredient_name || 'ingredient')}</div>`
-          : `<div style="font-size:0.66rem;font-weight:700;color:#2563eb;">${p.portion.servings_left} left in opened</div>`);
+          ? `<div style="font-size:0.6rem;font-weight:700;color:#2563eb;line-height:1.15;">Open ${escapeHtml(portionLimit(p).ingredient_name || 'ingredient')}</div>`
+          : `<div style="font-size:0.6rem;font-weight:700;color:#2563eb;line-height:1.15;">${p.portion.servings_left} left in opened</div>`);
         return `<div class="prod-card" onclick="addToCart(${p.id})" style="position:relative;${portionOut ? 'opacity:0.5;' : ''}">${badge}<div class="name">${escapeHtml(p.name)}</div>${priceHtml}${portionLine}</div>`;
       };
       // Viewing All with no search: grouped under category headings in the

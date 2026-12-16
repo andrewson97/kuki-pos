@@ -12,9 +12,17 @@
   --red: #dc2626;
   --indigo: #4f46e5;
   --blue: #2563eb;
+  /* The top bar is a fixed height so anything sticky under it (the till's
+     search row, filter bars) can sit exactly below it. */
+  --topbar-h: 52px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; }
+/* The phone layout is a little denser than a browser's default 16px: the owner
+   runs the whole shop from a phone, and at 16px a screen showed too little of
+   it. Every size on these pages is in rem, so this one number scales them all.
+   text-size-adjust stops Android Chrome inflating some blocks on its own. */
+html { font-size: 14.5px; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body {
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   background: var(--bg);
@@ -29,9 +37,10 @@ input, select, textarea, button { font-family: inherit; font-size: inherit; }
 .topbar {
   background: linear-gradient(135deg, var(--pink) 0%, var(--pink-dark) 100%);
   color: white;
-  padding: 14px 14px 18px;
+  height: var(--topbar-h);
+  padding: 0 10px;
   position: sticky; top: 0; z-index: 10;
-  display: flex; align-items: center; gap: 10px;
+  display: flex; align-items: center; gap: 8px;
 }
 .topbar .back {
   color: white; font-size: 1.5rem;
@@ -43,19 +52,22 @@ input, select, textarea, button { font-family: inherit; font-size: inherit; }
   border-radius: 999px;
 }
 .topbar .back:active { background: rgba(255,255,255,0.15); }
+/* A long title is cut short with "…" rather than pushing the buttons beside it
+   off the edge of the screen. */
 .topbar h1 {
-  flex: 1; margin: 0;
-  font-size: 1.1rem; font-weight: 700;
+  flex: 1; margin: 0; min-width: 0;
+  font-size: 1.08rem; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.topbar .right { font-size: 0.85rem; opacity: 0.92; padding: 12px 4px; margin: -12px 0; }
+.topbar .right { flex: 0 0 auto; font-size: 0.78rem; opacity: 0.85; padding: 12px 4px; margin: -12px 0; white-space: nowrap; }
 
 /* Container */
-.container { padding: 0 14px; }
+.container { padding: 0 10px; }
 .card {
   background: var(--card);
-  border-radius: 14px;
-  padding: 14px;
-  margin-top: 12px;
+  border-radius: 12px;
+  padding: 12px;
+  margin-top: 10px;
   box-shadow: 0 1px 3px rgba(0,0,0,0.04);
 }
 .card h2 {
@@ -70,20 +82,20 @@ input, select, textarea, button { font-family: inherit; font-size: inherit; }
 /* Filters bar */
 .filters {
   display: flex; gap: 8px; flex-wrap: wrap;
-  padding: 10px 14px;
+  padding: 8px 10px;
   background: white;
   border-bottom: 1px solid var(--line);
 }
 .filters input, .filters select {
   flex: 1; min-width: 0;
-  padding: 8px 10px;
+  padding: 8px 10px; min-height: 40px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: white;
 }
 
 /* Forms */
-.field { margin-bottom: 12px; }
+.field { margin-bottom: 10px; }
 .field label {
   display: block; font-size: 0.78rem;
   color: var(--ink-soft); margin-bottom: 4px;
@@ -91,7 +103,7 @@ input, select, textarea, button { font-family: inherit; font-size: inherit; }
 }
 .field input, .field select, .field textarea {
   width: 100%;
-  padding: 12px 14px;
+  padding: 10px 12px;
   border: 1.5px solid var(--line);
   border-radius: 10px;
   background: white;
@@ -103,7 +115,8 @@ input, select, textarea, button { font-family: inherit; font-size: inherit; }
 /* Buttons */
 .btn {
   width: 100%;
-  padding: 14px;
+  padding: 12px;
+  min-height: 44px;
   border-radius: 10px;
   font-weight: 700;
   border: none; cursor: pointer;
@@ -119,7 +132,7 @@ input, select, textarea, button { font-family: inherit; font-size: inherit; }
 .btn-danger { background: white; color: var(--red); border: 1.5px solid var(--red); }
 .btn-row { display: flex; gap: 8px; }
 .btn-row .btn { flex: 1; }
-.btn-sm { padding: 8px 12px; font-size: 0.85rem; }
+.btn-sm { padding: 6px 12px; font-size: 0.85rem; min-height: 40px; }
 /* Every .btn variant sets its own background, so the browser's default disabled
    styling is invisible here — spell it out, or a busy save button looks live. */
 .btn:disabled, .btn[disabled] {
@@ -142,8 +155,8 @@ input, select, textarea, button { font-family: inherit; font-size: inherit; }
 
 /* Floating action button */
 .fab {
-  position: fixed; bottom: 22px; right: 18px;
-  width: 56px; height: 56px;
+  position: fixed; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); right: 16px;
+  width: 52px; height: 52px;
   border-radius: 999px;
   background: var(--pink);
   color: white;
@@ -157,7 +170,7 @@ input, select, textarea, button { font-family: inherit; font-size: inherit; }
 
 /* List item base */
 .list-item {
-  padding: 12px 14px;
+  padding: 10px 12px;
   background: white;
   border-bottom: 1px solid var(--line);
 }
@@ -192,13 +205,13 @@ input, select, textarea, button { font-family: inherit; font-size: inherit; }
   font-size: 0.7rem; color: var(--ink-soft);
   text-transform: uppercase; letter-spacing: 0.08em;
 }
-.stat-tile .val { font-size: 1.3rem; font-weight: 700; margin-top: 4px; }
+.stat-tile .val { font-size: 1.2rem; font-weight: 700; margin-top: 2px; }
 .stat-tile .val.green { color: var(--green); }
 .stat-tile .val.red { color: var(--red); }
-.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 
 .empty {
-  padding: 28px 14px;
+  padding: 14px 12px;
   text-align: center;
   color: var(--ink-soft);
   font-size: 0.9rem;
@@ -216,22 +229,29 @@ input, select, textarea, button { font-family: inherit; font-size: inherit; }
 .sheet-inner {
   background: white; width: 100%;
   border-radius: 18px 18px 0 0;
-  padding: 18px 16px 26px;
+  padding: 14px 14px calc(20px + env(safe-area-inset-bottom, 0px));
+  /* dvh, not vh. On Android Chrome 100vh is the screen with the address bar
+     HIDDEN, so a sheet capped at 92vh grew taller than what was visible and its
+     top edge (the till's Park and Clear buttons) slid up behind the address bar,
+     out of reach, once the cart got long. 92dvh is 92% of what is actually on
+     screen now. The vh line stays for browsers without dvh. */
   max-height: 92vh;
+  max-height: 92dvh;
   overflow-y: auto;
+  overscroll-behavior: contain;
   animation: slideUp 0.2s;
 }
 @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
 .sheet-handle {
   width: 40px; height: 4px;
   background: #d1d5db; border-radius: 999px;
-  margin: -8px auto 14px;
+  margin: -6px auto 10px;
 }
-.sheet h3 { margin: 0 0 14px; font-size: 1.05rem; }
+.sheet h3 { margin: 0 0 10px; font-size: 1.05rem; }
 
 /* Toast */
 #toast-area {
-  position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+  position: fixed; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%);
   display: flex; flex-direction: column; gap: 6px; z-index: 200;
   pointer-events: none;
 }
