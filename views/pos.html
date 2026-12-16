@@ -982,7 +982,8 @@
       } else {
         const groups = {};
         filtered.forEach(p => { (groups[p.category] = groups[p.category] || []).push(p); });
-        container.innerHTML = `<div class="product-grid">${sortCategories(Object.keys(groups)).map(cat => groups[cat].map(card).join('')).join('')}</div>`;
+        // A hair-thin line in the next category's colour where one ends.
+        container.innerHTML = `<div class="product-grid">${sortCategories(Object.keys(groups)).map((cat, i) => (i ? `<div class="cat-divider" style="${catVars(cat)}"></div>` : '') + groups[cat].map(card).join('')).join('')}</div>`;
       }
     }
 

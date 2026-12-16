@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#B4736A">
+  <meta name="theme-color" content="#e83e8c">
   <title>KUKI · POS</title>
   <link rel="icon" href="/public/img/kuki_logo.png">
   <link rel="stylesheet" href="/public/css/mobile.css">
@@ -33,7 +33,7 @@
     /* The cart tray: a floating bar that says what is in the cart (count, the
        lines in brief, the total) so the cashier can check an order without
        opening the sheet, and bumps when a product lands in it. */
-    .cart-bar { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(135deg, var(--pink) 0%, var(--pink-dark) 100%); color: white; min-height: 60px; padding: 8px 10px 8px 8px; border-radius: 16px; display: flex; align-items: center; gap: 8px; box-shadow: 0 8px 22px rgba(180, 115, 106, 0.38); z-index: 50; cursor: pointer; }
+    .cart-bar { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(135deg, var(--pink) 0%, var(--pink-dark) 100%); color: white; min-height: 60px; padding: 8px 10px 8px 8px; border-radius: 16px; display: flex; align-items: center; gap: 8px; box-shadow: 0 8px 22px rgba(232, 62, 140, 0.38); z-index: 50; cursor: pointer; }
     .cart-bar:active { transform: scale(0.985); }
     .cart-bar .count { flex: 0 0 auto; min-width: 40px; height: 40px; padding: 0 8px; border-radius: 12px; background: white; color: var(--pink); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.05rem; }
     .cart-bar .cb-main { flex: 1; min-width: 0; line-height: 1.25; }
@@ -122,8 +122,9 @@
     /* All products, no search: grouped under a heading per category, as on the
        counter till. The heading spans the whole grid row. */
     /* Category colours. Each category has one (catColor()): its pill at the top
-       is outlined in it, and its product cards carry an outline of it with a
-       solid top edge. No fills, by the owner's choice: white tiles read cleaner. That is what tells the categories apart in the All view, so the
+       is outlined in it, and its product cards carry a light wash of it with a
+       deeper top edge. In the All view a hair-thin line in the next category's
+       colour runs across the grid where one category ends (.cat-divider). That is what tells the categories apart in the All view, so the
        grid needs no heading rows between them — those rows cost a line of
        screen per category. --cat is set per element. */
     .pill.cat { background: white; border: 2px solid var(--cat); color: var(--cat-ink); }
@@ -137,7 +138,10 @@
     /* Soft colours: a light wash of the colour on the card, a deeper edge so
        the card still has a shape, and dark text (pastel text would not read). */
     /* The shades come from catVars() as plain colours (see there for why). */
-    .prod-card.tinted { background: white; border: 1.5px solid var(--cat); box-shadow: inset 0 4px 0 var(--cat-edge); }
+    .prod-card.tinted { background: var(--cat-bg); border-color: var(--cat-line); box-shadow: inset 0 4px 0 var(--cat-edge); }
+    /* Where one category ends and the next begins: about 4px of screen, not a
+       heading row. */
+    .cat-divider { grid-column: 1 / -1; height: 2px; margin: -1px 2px; border-radius: 2px; background: var(--cat-edge); opacity: 0.7; }
     .prod-card.tinted .price { color: var(--cat-ink); }
     /* One row per cart line: name (unit price under it) | − qty + | line total
        | ×. Two rows a line, 44px buttons and roomy gaps showed only three or
@@ -873,7 +877,8 @@
       };
       // Viewing All with no search: kept together by category in the admin's
       // order, as on the counter till, but with no heading rows — each
-      // category's colour (catColor()) marks where it starts and ends. A chosen
+      // category's colour (catColor()) and a thin divider in it mark where it
+      // starts and ends. A chosen
       // category or a search is already narrow, so that stays as it comes.
       if (activeCat || q) {
         $('product-grid').innerHTML = filtered.map(card).join('');
@@ -882,7 +887,7 @@
       const groups = {};
       filtered.forEach(p => { (groups[p.category] = groups[p.category] || []).push(p); });
       $('product-grid').innerHTML = sortCategoriesPOS(Object.keys(groups))
-        .map(cat => groups[cat].map(card).join('')).join('');
+        .map((cat, i) => (i ? `<div class="cat-divider" style="${catVars(cat)}"></div>` : '') + groups[cat].map(card).join('')).join('');
     }
 
     function addToCart(id) {
