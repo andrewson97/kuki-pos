@@ -188,18 +188,18 @@ body {
 .cat-pill.active .cat-count { opacity: 0.9; }
 
 /* Category colours on the till (views/pos.html catColor()): the pill is
-   filled with its category's soft colour and dark text; picking one rings it
-   and steps the others back. "All" is a warm charcoal. */
-.cat-pill.cat { background: var(--cat); border-color: var(--cat); color: #3a3330; }
-.cat-pill.cat:hover { color: #3a3330; border-color: var(--cat-edge); }
-.cat-pill.all { background: #5b524d; border-color: #5b524d; color: #fff; }
-.cat-pill.all:hover { color: #fff; border-color: #3a3330; }
+   outlined in its category's soft colour (no fill, the owner's choice);
+   picking one rings it and steps the others back. "All" is warm charcoal. */
+.cat-pill.cat { background: #fff; border-color: var(--cat); color: var(--cat-ink); }
+.cat-pill.cat:hover, .cat-pill.active.cat { color: var(--cat-ink); border-color: var(--cat-edge); }
+.cat-pill.all { background: #fff; border-color: #5b524d; color: #3a3330; }
+.cat-pill.all:hover, .cat-pill.active.all { color: #3a3330; border-color: #3a3330; }
 .category-tabs.picking .cat-pill:not(.active) { opacity: 0.55; }
 .cat-pill.active.cat, .cat-pill.active.all { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--cat-edge, #3a3330); }
-/* Its cards: a light wash of the colour, a deeper top edge, dark price. The
+/* Its cards: white, outlined in the colour, a deeper top edge, dark price. The
    shades are plain colours from catVars() in views/pos.html, not color-mix(),
    which older browsers drop (the whole rule goes, leaving white cards). */
-.product-card.tinted { background: var(--cat-bg); border-color: var(--cat-line); box-shadow: inset 0 4px 0 var(--cat-edge); }
+.product-card.tinted { background: #fff; border-color: var(--cat); box-shadow: inset 0 4px 0 var(--cat-edge); }
 .product-card.tinted:hover { border-color: var(--cat-edge); box-shadow: inset 0 4px 0 var(--cat-edge), 0 4px 12px rgba(0,0,0,0.10); }
 .product-card.tinted .product-price { color: var(--cat-ink); }
 
