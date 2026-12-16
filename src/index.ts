@@ -181,6 +181,11 @@ const MOBILE_REDIRECTS: Record<string, string> = {
   "/customers": "/m/customers",
   "/tasks": "/m/tasks",
   "/preorders": "/m/preorders",
+  "/recipes": "/m/recipes",
+  "/history": "/m/history",
+  "/income": "/m/income",
+  "/settings": "/m/settings",
+  "/users": "/m/users",
 };
 const isMobileUA = (ua: string) => /Android|iPhone|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
 
@@ -197,7 +202,8 @@ for (const [from, to] of Object.entries(MOBILE_REDIRECTS)) {
   });
 }
 
-// Page routes - serve HTML files (mobile equivalents + pages with no mobile twin)
+// Page routes - the mobile screens. Every desktop page has one; the desktop
+// pages themselves are served by MOBILE_REDIRECTS above.
 const pages = [
   { path: "/m", file: "views/mobile.html" },
   { path: "/m/pos", file: "views/m-pos.html" },
@@ -209,11 +215,11 @@ const pages = [
   { path: "/m/stock", file: "views/m-stock.html" },
   { path: "/m/customers", file: "views/m-customers.html" },
   { path: "/m/tasks", file: "views/m-tasks.html" },
-  { path: "/recipes", file: "views/recipes.html" },
-  { path: "/history", file: "views/history.html" },
-  { path: "/income", file: "views/income.html" },
-  { path: "/settings", file: "views/settings.html" },
-  { path: "/users", file: "views/users.html" },
+  { path: "/m/recipes", file: "views/m-recipes.html" },
+  { path: "/m/history", file: "views/m-history.html" },
+  { path: "/m/income", file: "views/m-income.html" },
+  { path: "/m/settings", file: "views/m-settings.html" },
+  { path: "/m/users", file: "views/m-users.html" },
 ];
 
 for (const page of pages) {

@@ -8,26 +8,41 @@
   <link rel="icon" href="/public/img/kuki_logo.png">
   <link rel="stylesheet" href="/public/css/mobile.css">
   <style>
+    /* Label | − qty + | line total. Sized for a 360px screen: the two buttons
+       are full 44px tap targets and the box between them still fits 4 digits. */
     .denom-row {
-      display: grid; grid-template-columns: 70px 1fr 90px;
-      align-items: center; gap: 10px;
-      padding: 8px 0; border-bottom: 1px solid var(--line);
+      display: grid; grid-template-columns: 62px 1fr auto;
+      align-items: center; gap: 8px;
+      padding: 6px 0; border-bottom: 1px solid var(--line);
     }
-    .denom-row .label { font-weight: 700; }
-    .denom-row .qty-controls { display: flex; align-items: center; gap: 6px; }
+    .denom-row .label { font-weight: 700; font-size: 0.88rem; white-space: nowrap; }
+    .denom-row .qty-controls { display: flex; align-items: center; gap: 4px; min-width: 0; }
     .denom-row .qty-input {
-      flex: 1; text-align: center; padding: 10px;
+      flex: 1; min-width: 0; height: 44px; text-align: center; padding: 6px;
       border: 1.5px solid var(--line); border-radius: 8px;
       font-weight: 700; font-size: 1.05rem;
     }
     .denom-row .qty-btn {
-      width: 36px; height: 36px; border-radius: 8px;
+      width: 44px; height: 44px; flex: none; border-radius: 8px;
       border: 1.5px solid var(--line); background: white;
-      font-size: 1.2rem; font-weight: 700; color: var(--ink);
+      font-size: 1.3rem; font-weight: 700; color: var(--ink);
     }
-    .denom-row .line-total { text-align: right; font-weight: 600; color: var(--ink-soft); font-size: 0.9rem; }
-    .summary-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 0.92rem; }
+    .denom-row .qty-btn:active { background: #f3f4f6; }
+    .denom-row .line-total { min-width: 72px; text-align: right; font-weight: 600; color: var(--ink-soft); font-size: 0.82rem; white-space: nowrap; }
+    .summary-row { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 0.92rem; }
     .summary-row.bold { font-weight: 700; font-size: 1.05rem; padding-top: 8px; border-top: 1.5px solid var(--line); margin-top: 6px; }
+    .summary-row .k { color: var(--ink-soft); }
+    .field textarea { resize: vertical; font-size: 16px; }
+    .hist-row { padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .hist-row:last-child { border-bottom: none; }
+    .hist-sub { font-size: 0.8rem; color: var(--ink-soft); margin-top: 3px; }
+    .v-ok { color: var(--green); } .v-over { color: var(--amber); } .v-short { color: var(--red); }
+    /* closing.js dialogs sit at z-index 2000; a toast raised while one is open
+       (a wrong admin password, say) has to show above it, not dimmed behind. */
+    #toast-area { z-index: 2100; }
+    /* closing.js panels only space themselves below; the first one would
+       otherwise touch the status banner above it. */
+    #cc-drawer > .cc-box, #cc-approvals > .cc-box, #cc-sync > .cc-box { margin-top: 12px; }
   </style>
 </head>
 <body>
@@ -59,14 +74,14 @@
       <div class="summary-row bold"><span>Counted Total</span><span id="counted-total">Rs. 0.00</span></div>
 
       <div id="expected-block" style="display:none;margin-top:14px;">
-        <div class="summary-row"><span style="color:var(--ink-soft);">Opening</span><span id="exp-opening">-</span></div>
-        <div class="summary-row"><span style="color:var(--ink-soft);">+ Cash sales</span><span id="exp-sales">-</span></div>
-        <div class="summary-row"><span style="color:var(--ink-soft);">- Refunds</span><span id="exp-refunds">-</span></div>
-        <div class="summary-row"><span style="color:var(--ink-soft);">- Expenses</span><span id="exp-expenses">-</span></div>
-        <div class="summary-row"><span style="color:var(--ink-soft);">+ Deposits taken (cash)</span><span id="exp-dep-taken">-</span></div>
-        <div class="summary-row"><span style="color:var(--ink-soft);">- Deposits applied at collection</span><span id="exp-dep-applied">-</span></div>
-        <div class="summary-row" id="row-dep-refunded" style="display:none;"><span style="color:var(--ink-soft);">- Deposits refunded (cash)</span><span id="exp-dep-refunded">-</span></div>
-        <div class="summary-row" id="row-handover-adj" style="display:none;"><span style="color:var(--ink-soft);">&plusmn; Counted at handovers</span><span id="exp-handover-adj">-</span></div>
+        <div class="summary-row"><span class="k">Opening float</span><span id="exp-opening">-</span></div>
+        <div class="summary-row"><span class="k">+ Cash sales</span><span id="exp-sales">-</span></div>
+        <div class="summary-row"><span class="k">- Cash refunds</span><span id="exp-refunds">-</span></div>
+        <div class="summary-row"><span class="k">- Cash expenses</span><span id="exp-expenses">-</span></div>
+        <div class="summary-row"><span class="k">+ Deposits taken (cash)</span><span id="exp-dep-taken">-</span></div>
+        <div class="summary-row"><span class="k">- Deposits applied at collection</span><span id="exp-dep-applied">-</span></div>
+        <div class="summary-row" id="row-dep-refunded" style="display:none;"><span class="k">- Deposits refunded (cash)</span><span id="exp-dep-refunded">-</span></div>
+        <div class="summary-row" id="row-handover-adj" style="display:none;"><span class="k">&plusmn; Counted at handovers</span><span id="exp-handover-adj">-</span></div>
         <div class="summary-row bold"><span>Expected</span><span id="exp-expected">-</span></div>
         <div class="summary-row bold" style="font-size:1.1rem;"><span>Variance</span><strong id="exp-variance">-</strong></div>
       </div>
@@ -76,10 +91,18 @@
       <div id="cc-gate" style="margin-top:10px;"></div>
 
       <div class="field" style="margin-top:14px;">
-        <label>Notes (optional)</label>
-        <input type="text" id="notes-input" placeholder="e.g., found Rs.100 on floor" oninput="Closing.clearGate()">
+        <label for="notes-input">Notes (optional)</label>
+        <textarea id="notes-input" rows="2" placeholder="e.g., found Rs.100 on floor" oninput="Closing.clearGate()"></textarea>
       </div>
-      <button class="btn btn-primary" id="submit-btn" style="margin-top:6px;">Save</button>
+      <button class="btn btn-primary" id="submit-btn" style="margin-top:6px;" onclick="submitCount()">Save</button>
+    </div>
+
+    <!-- The last 30 opens and closes. A cashier sees who and when only: the
+         server leaves the figures out for anyone but an admin, because a
+         cashier may be the next opener, who counts blind. -->
+    <div class="card">
+      <h2>History</h2>
+      <div id="history-list"><div class="empty">Loading…</div></div>
     </div>
   </div>
 
@@ -101,6 +124,8 @@
           approvals: $('cc-approvals'),
           drawer: $('cc-drawer'),
           userId: currentUser && currentUser.id,
+          // toast() sets textContent, so names and admins' notes in these
+          // messages show as typed without escaping here.
           notify: (msg, kind) => toast(msg, kind === 'error' ? 'error' : 'ok'),
           money: fmt,
           withBusy,
@@ -112,10 +137,16 @@
         });
       }
       renderDenoms();
-      todayData = await api('/api/cash/today');
-      Closing.update(todayData); // before decideMode(): the Close button reads it
+      try {
+        todayData = await api('/api/cash/today');
+      } catch (err) { toast(err.message, 'error'); return; }
+      Closing.update(todayData); // before setMode(): the Close button reads it
       renderStatus();
-      decideMode();
+
+      // shift_open: a shift is active and can be closed. Otherwise there is no
+      // open today, or the last shift already closed: ready to open a new one.
+      setMode(todayData.shift_open ? 'close' : 'open');
+      loadHistory();
     }
 
     function renderDenoms() {
@@ -123,9 +154,9 @@
         <div class="denom-row">
           <div class="label">Rs. ${d}</div>
           <div class="qty-controls">
-            <button class="qty-btn" onclick="bump(${d}, -1)">−</button>
-            <input type="number" class="qty-input" id="n_${d}" data-d="${d}" min="0" step="1" value="0" inputmode="numeric" oninput="recalc()">
-            <button class="qty-btn" onclick="bump(${d}, 1)">+</button>
+            <button type="button" class="qty-btn" onclick="bump(${d}, -1)" aria-label="One less Rs. ${d}">−</button>
+            <input type="number" class="qty-input" id="n_${d}" data-d="${d}" min="0" step="1" value="0" inputmode="numeric" aria-label="Rs. ${d} notes" oninput="recalc()">
+            <button type="button" class="qty-btn" onclick="bump(${d}, 1)" aria-label="One more Rs. ${d}">+</button>
           </div>
           <div class="line-total" id="lt_${d}">${fmt(0)}</div>
         </div>`).join('');
@@ -141,6 +172,8 @@
     // like 4999.999999, so `v === 0` called an exact count "short".
     function money(n) { return Math.round((Number(n) || 0) * 100) / 100; }
     function isNil(v) { return Math.abs(Number(v) || 0) < 0.005; }
+    function varianceClass(v) { return isNil(v) ? 'v-ok' : (v > 0 ? 'v-over' : 'v-short'); }
+    function signedMoney(v) { return isNil(v) ? fmt(0) : (v > 0 ? '+' : '') + fmt(v); }
 
     function coinsValue() {
       const v = parseFloat($('coins-total').value);
@@ -167,9 +200,13 @@
       if (mode === 'close' && todayData && !todayData.figures_hidden) {
         const v = money(total - (todayData.expected_now || 0));
         const el = $('exp-variance');
-        el.textContent = isNil(v) ? fmt(0) : (v > 0 ? '+' : '') + fmt(v);
-        el.style.color = isNil(v) ? 'var(--green)' : v > 0 ? 'var(--amber)' : 'var(--red)';
+        el.textContent = signedMoney(v);
+        el.className = varianceClass(v);
       }
+    }
+
+    function banner(color, bg, html) {
+      return `<div class="card" style="border-left:4px solid ${color};${bg ? `background:${bg};` : ''}font-size:0.88rem;">${html}</div>`;
     }
 
     function renderStatus() {
@@ -177,29 +214,26 @@
       // `open` is only the shift still OPEN — null after a close — so the
       // "last shift closed" branch below has to win when a close exists.
       if (!todayData.open && !todayData.close) {
-        el.innerHTML = `<div class="card" style="border-left:4px solid var(--blue);">📭 No opening float recorded today.</div>`;
+        el.innerHTML = banner('var(--blue)', '#eff6ff', 'No opening float recorded for today yet. Enter the cash count below to start the day.');
       } else if (todayData.shift_from_prior_day) {
-        el.innerHTML = `<div class="card" style="border-left:4px solid var(--red);background:#fef2f2;"><strong style="color:var(--red);">⚠️ Shift from ${formatDate(todayData.open.count_date)} still open.</strong><br><span style="font-size:0.85rem;">Opened by ${escapeHtml(todayData.open.user_name)} at ${formatTime(todayData.open.created_at)}. Close it now before today's sales.</span></div>`;
+        el.innerHTML = banner('var(--red)', '#fef2f2', `<strong style="color:var(--red);">⚠️ Shift from ${formatDate(todayData.open.count_date)} still open.</strong><br>The shift opened by ${escapeHtml(todayData.open.user_name)} on ${formatDate(todayData.open.count_date)} at ${formatTime(todayData.open.created_at)} was never closed. Count the drawer now and close it below before taking any new sales today.`);
       } else if (todayData.shift_open) {
-        el.innerHTML = `<div class="card" style="border-left:4px solid var(--amber);background:#fffbeb;"><strong>🟡 Shift in progress.</strong><br><span style="font-size:0.85rem;">Opening float ${fmt(todayData.open.total_amount)} by ${escapeHtml(todayData.open.user_name)} at ${formatTime(todayData.open.created_at)}.</span></div>`;
+        el.innerHTML = banner('var(--amber)', '#fffbeb', `<strong>Shift in progress</strong><br>Opening float of <strong>${fmt(todayData.open.total_amount)}</strong> recorded by ${escapeHtml(todayData.open.user_name)} at ${formatTime(todayData.open.created_at)}. Count cash again to close this shift.`);
       } else {
         // The STORED close: expected_amount and variance exactly as the server
         // worked them out when the shift was closed.
         // A non-admin gets no figures for the last close (the next opener counts blind).
         if (todayData.close.total_amount == null) {
-          el.innerHTML = `<div class="card" style="border-left:4px solid var(--green);background:var(--green-soft);"><strong>✅ Last shift closed.</strong><br><span style="font-size:0.85rem;">At ${formatTime(todayData.close.created_at)}. Count the drawer below to open a new shift.</span></div>`;
+          el.innerHTML = banner('var(--green)', 'var(--green-soft)', `<strong>Last shift closed</strong> at ${formatTime(todayData.close.created_at)}. Count the drawer below to open a new shift.`);
           return;
         }
         const v = Number(todayData.close.variance) || 0;
-        const word = isNil(v) ? 'matched exactly' : v > 0 ? `over by ${fmt(Math.abs(v))}` : `short by ${fmt(Math.abs(v))}`;
+        const color = isNil(v) ? 'var(--green)' : (v > 0 ? 'var(--amber)' : 'var(--red)');
+        const bg = isNil(v) ? 'var(--green-soft)' : (v > 0 ? '#fffbeb' : '#fef2f2');
+        const word = isNil(v) ? 'matched exactly' : `${v > 0 ? 'over by' : 'short by'} ${fmt(Math.abs(v))}`;
         const expectedTxt = todayData.close.expected_amount == null ? '' : ` against ${fmt(todayData.close.expected_amount)} expected`;
-        el.innerHTML = `<div class="card" style="border-left:4px solid var(--green);background:var(--green-soft);"><strong>✅ Last shift closed.</strong><br><span style="font-size:0.85rem;">Counted ${fmt(todayData.close.total_amount)}${expectedTxt}, ${word}. Open a new shift below.</span></div>`;
+        el.innerHTML = banner(color, bg, `<strong>Last shift closed</strong> at ${formatTime(todayData.close.created_at)} — counted ${fmt(todayData.close.total_amount)}${expectedTxt}, ${word}. You can open a new shift below if needed.`);
       }
-    }
-
-    function decideMode() {
-      if (todayData.shift_open) setMode('close');
-      else setMode('open');
     }
 
     function setMode(m) {
@@ -210,7 +244,6 @@
       if (m === 'open') {
         $('form-title').textContent = todayData.close ? 'Open New Shift' : 'Opening Float';
         $('expected-block').style.display = 'none';
-        $('pending-warn').style.display = 'none';
       } else {
         $('form-title').textContent = 'Closing Count';
         // Hidden from anyone but the holder and admins: whoever may be handed
@@ -227,98 +260,74 @@
         const hasRefunded = todayData.deposits_refunded !== undefined && todayData.deposits_refunded !== null;
         $('row-dep-refunded').style.display = hasRefunded ? 'flex' : 'none';
         if (hasRefunded) $('exp-dep-refunded').textContent = fmt(todayData.deposits_refunded);
-        // What handovers counted short (-) or over (+): settled there.
+        // What handovers counted short (-) or over (+): settled there, so the
+        // drawer carries on from what the receiver counted.
         const adj = Number(todayData.handover_adjustment) || 0;
         $('row-handover-adj').style.display = isNil(adj) ? 'none' : 'flex';
-        $('exp-handover-adj').textContent = (adj > 0 ? '+' : '') + fmt(adj);
+        $('exp-handover-adj').textContent = signedMoney(adj);
         // The server's figure, shown as-is: the lines above explain it, they are
         // not added up again here.
         $('exp-expected').textContent = fmt(todayData.expected_now || 0);
-        if (todayData.pending_expenses > 0) {
-          $('pending-warn').textContent = `${todayData.pending_expenses} expense(s) pending admin approval. Shift cannot close until they are approved or rejected.`;
-          $('pending-warn').style.display = 'block';
-        } else {
-          $('pending-warn').style.display = 'none';
-        }
       }
       syncSubmit();
       recalc();
     }
 
-    // Single owner of the submit button's label, colour, action and enabled state:
-    // a close is blocked while expenses wait for admin approval. withBusy()'s
-    // finally re-enables the button and restores its old label unconditionally, so
-    // every guarded submit calls this afterwards to give this logic the last word.
+    // Single owner of the submit button's label, colour, enabled state and the
+    // warning above it — the same checks, in the same order, as the desktop
+    // page's updateSubmitState(). withBusy()'s finally re-enables the button and
+    // restores its old label unconditionally, so submitCount() calls this again
+    // afterwards to give this logic the last word. It also runs on every
+    // background refresh (onState), so a pending expense that appears or is
+    // decided while the drawer is being counted updates the warning too.
     function syncSubmit() {
       const submit = $('submit-btn');
-      if (mode === 'open') {
-        submit.textContent = 'Save opening float';
-        submit.className = 'btn btn-primary';
-        submit.onclick = submitOpen;
-        submit.disabled = false;
-      } else {
-        submit.textContent = 'Save closing count';
-        submit.className = 'btn btn-success';
-        submit.onclick = submitClose;
-        // Also blocked by a refund waiting on an admin, and until the stock is
-        // synced (Step 1, public/js/closing.js).
-        const syncBlock = !Closing.closeAllowed();
-        const refundsBlock = (todayData.pending_refunds || 0) > 0;
-        // Not the holder, or a handover in flight: the server refuses the close.
-        const holderMsg = Closing.closeBlockReason();
-        submit.disabled = !!holderMsg || todayData.pending_expenses > 0 || refundsBlock || syncBlock;
-        if (holderMsg || !(todayData.pending_expenses > 0)) {
-          const msg = holderMsg ? holderMsg : refundsBlock
-            ? `${todayData.pending_refunds} cash refund(s) waiting for an admin. Shift cannot close until they are approved, rejected or withdrawn.`
-            : syncBlock ? 'Sync the stock first (Step 1 above). The drawer can close once the stock is synced.' : '';
-          $('pending-warn').textContent = msg;
-          $('pending-warn').style.display = msg ? 'block' : 'none';
-        }
-      }
+      const warn = $('pending-warn');
+      const closing = mode === 'close';
+      // A close is blocked while any expense is still waiting for an admin...
+      const expensesBlock = closing && (todayData?.pending_expenses || 0) > 0;
+      // ...or a refund is (it would move the expected cash after the count)...
+      const refundsBlock = closing && (todayData?.pending_refunds || 0) > 0;
+      // ...and until the stock is synced (Step 1, public/js/closing.js) — the
+      // server refuses the close without it anyway; this says so before counting.
+      const syncBlock = closing && !Closing.closeAllowed();
+      // Not the holder, or a handover in flight: the server refuses the close.
+      const holderMsg = closing ? Closing.closeBlockReason() : '';
+      let msg = '';
+      if (holderMsg) msg = holderMsg;
+      else if (expensesBlock) msg = `${todayData.pending_expenses} expense(s) pending admin approval. Shift cannot be closed until they are approved or rejected.`;
+      else if (refundsBlock) msg = `${todayData.pending_refunds} cash refund(s) waiting for an admin. Shift cannot be closed until they are approved, rejected or withdrawn.`;
+      else if (syncBlock) msg = 'Sync the stock first (Step 1 above). The drawer can close once the stock is synced.';
+      warn.textContent = msg;
+      warn.style.display = msg ? 'block' : 'none';
+
+      submit.textContent = closing
+        ? 'Save Closing Count'
+        : (todayData?.close ? 'Open New Shift' : 'Save Opening Float');
+      submit.className = closing ? 'btn btn-success' : 'btn btn-primary';
+      submit.disabled = !!holderMsg || expensesBlock || refundsBlock || syncBlock;
     }
 
-    // #submit-btn's handler is assigned in syncSubmit(), so `this` is not passed
-    // from markup — the button is looked up by id instead. The reload stays inside
-    // the guard so the button cannot be tapped again while the page refreshes.
-    async function submitOpen() {
+    // One submit for both modes, as on the desktop page: POST /api/cash/open or
+    // /api/cash/close with the same body. The reload stays inside the guard so
+    // the button cannot be tapped again while the page refreshes.
+    async function submitCount() {
       const btn = $('submit-btn');
+      const body = { notes: $('notes-input').value.trim() };
+      DENOMS.forEach(d => body['notes_' + d] = parseInt($('n_' + d).value) || 0);
+      body.coins_total = coinsValue();
+      const m = mode;
       await withBusy(btn, async () => {
-        const body = { notes: $('notes-input').value.trim() };
-        DENOMS.forEach(d => body['notes_' + d] = parseInt($('n_' + d).value) || 0);
-        body.coins_total = coinsValue();
         let res;
         try {
-          // An admin opening short is asked who answers for it (or to write it off).
-          res = await Closing.withChargeDecision((extra) => api('/api/cash/open', { method: 'POST', body: { ...body, ...extra } }));
+          // An admin closing (or opening) short over the limit is asked: charge
+          // the holder or write it off.
+          res = await Closing.withChargeDecision((extra) => api(`/api/cash/${m}`, { method: 'POST', body: { ...body, ...extra } }));
           if (!res) return;
         } catch (err) {
-          // Not what was left at the last close: a question for an admin.
-          if (err && err.status === 409 && err.data && err.data.needs_approval) {
-            Closing.needsApproval(body, err.data);
-            toast(err.message, 'error');
-            return;
-          }
-          throw err;
-        }
-        toast('Opening float saved');
-        await load();
-      }, 'Saving…');
-      syncSubmit();
-    }
-
-    async function submitClose() {
-      const btn = $('submit-btn');
-      await withBusy(btn, async () => {
-        const body = { notes: $('notes-input').value.trim() };
-        DENOMS.forEach(d => body['notes_' + d] = parseInt($('n_' + d).value) || 0);
-        body.coins_total = coinsValue();
-        let res;
-        try {
-          // An admin closing short over the limit is asked: charge the holder or write it off.
-          res = await Closing.withChargeDecision((extra) => api('/api/cash/close', { method: 'POST', body: { ...body, ...extra } }));
-          if (!res) return;
-        } catch (err) {
-          // Over the variance limit: a question for an admin, not a failure.
+          // Over the variance limit (or an opening that does not match what was
+          // left): not a failure, a question for an admin. The count stays on
+          // screen; closing.js offers "request" / "approve here".
           if (err && err.status === 409 && err.data && err.data.needs_approval) {
             Closing.needsApproval(body, err.data);
             toast(err.message, 'error');
@@ -328,14 +337,47 @@
           if (err && err.data && err.data.needs_stock_sync) await Closing.refresh();
           throw err;
         }
-        // Quote the close the server stored, not the figure on screen a moment
-        // ago: a sale rung up while the drawer was being counted moves it.
-        const v = Number(res.variance) || 0;
-        toast(`Closed — expected ${fmt(res.expected_amount)}, ` +
-          (isNil(v) ? 'matched exactly' : `${v > 0 ? 'over' : 'short'} by ${fmt(Math.abs(v))}`));
+        if (m === 'open') {
+          toast('Opening float saved');
+        } else {
+          // Quote the close the server stored, not the figure on screen a moment
+          // ago: a sale rung up while the drawer was being counted moves it.
+          const v = Number(res.variance) || 0;
+          toast(`Closing count saved — expected ${fmt(res.expected_amount)}, ` +
+            (isNil(v) ? 'matched exactly' : `${v > 0 ? 'over' : 'short'} by ${fmt(Math.abs(v))}`));
+        }
         await load();
       }, 'Saving…');
       syncSubmit();
+    }
+
+    // A close's variance, or an opening's difference from what was left at the last close.
+    function vOf(h) { return h.count_type === 'open' ? h.open_variance : h.variance; }
+
+    async function loadHistory() {
+      let history;
+      try { history = await api('/api/cash/history?limit=30'); }
+      catch (err) { $('history-list').innerHTML = `<div class="empty">${escapeHtml(err.message)}</div>`; return; }
+      if (!history.length) { $('history-list').innerHTML = '<div class="empty">No records yet</div>'; return; }
+      $('history-list').innerHTML = history.map(h => {
+        const v = vOf(h);
+        const extras = [
+          h.variance_approved_by_name ? `approved by ${escapeHtml(h.variance_approved_by_name)}` : '',
+          h.charged_amount > 0 ? `<span class="v-short">charged ${fmt(h.charged_amount)}</span>` : '',
+          h.collected > 0 ? `collected ${fmt(h.collected)}` : '',
+        ].filter(Boolean).join(' · ');
+        return `<div class="hist-row">
+          <div class="list-head">
+            <span class="list-title">${formatDate(h.count_date)} <span class="badge ${h.count_type === 'open' ? 'info' : 'success'}">${escapeHtml(h.count_type)}</span></span>
+            <span class="list-amount">${h.total_amount == null ? '-' : fmt(h.total_amount)}</span>
+          </div>
+          <div class="list-head hist-sub">
+            <span>${escapeHtml(h.user_name || '-')}${h.created_at ? ' · ' + formatTime(h.created_at) : ''}</span>
+            <span class="${v == null ? '' : varianceClass(v)}" style="font-weight:600;">${v == null ? '' : signedMoney(v)}</span>
+          </div>
+          ${extras ? `<div class="hist-sub">${extras}</div>` : ''}
+        </div>`;
+      }).join('');
     }
 
     load();

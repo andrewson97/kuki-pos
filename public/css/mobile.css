@@ -35,9 +35,11 @@ input, select, textarea, button { font-family: inherit; font-size: inherit; }
 }
 .topbar .back {
   color: white; font-size: 1.5rem;
-  width: 36px; height: 36px;
+  /* 44px: the smallest target a thumb hits reliably. These two links are on
+     every phone screen, so a near-miss here happens all day. */
+  width: 44px; height: 44px;
   display: flex; align-items: center; justify-content: center;
-  margin-left: -6px;
+  margin-left: -10px;
   border-radius: 999px;
 }
 .topbar .back:active { background: rgba(255,255,255,0.15); }
@@ -45,7 +47,7 @@ input, select, textarea, button { font-family: inherit; font-size: inherit; }
   flex: 1; margin: 0;
   font-size: 1.1rem; font-weight: 700;
 }
-.topbar .right { font-size: 0.85rem; opacity: 0.92; }
+.topbar .right { font-size: 0.85rem; opacity: 0.92; padding: 12px 4px; margin: -12px 0; }
 
 /* Container */
 .container { padding: 0 14px; }

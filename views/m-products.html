@@ -7,6 +7,33 @@
   <title>KUKI · Products</title>
   <link rel="icon" href="/public/img/kuki_logo.png">
   <link rel="stylesheet" href="/public/css/mobile.css">
+  <style>
+    /* .field label is an uppercase caption; a checkbox row needs a normal,
+       finger-sized label instead, so it lives outside .field. */
+    .check { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 10px 0; font-size: 0.92rem; }
+    .check input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--pink); }
+    .check small { display: block; color: var(--ink-soft); font-size: 0.76rem; margin-top: 2px; }
+    .hint { color: var(--ink-soft); font-size: 0.76rem; margin-top: 4px; }
+    .section { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; margin-bottom: 12px; }
+    .section-title { font-size: 0.78rem; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 2px; }
+    /* Inline controls inside the sheet: smaller than .field inputs, still ≥44px tall. */
+    .mini { min-height: 44px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 8px; background: white; min-width: 0; }
+    .mini-num { width: 76px; flex: none; }
+    .row { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+    .row .grow { flex: 1; }
+    .link-row { padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .link-row .row { margin-top: 4px; }
+    .icon-btn { min-width: 44px; min-height: 44px; padding: 0; width: auto; flex: none; }
+    .add-btn { min-height: 44px; width: auto; padding: 8px 16px; flex: none; }
+    .count-bar { background: white; padding: 6px 14px 10px; font-size: 0.76rem; color: var(--ink-soft); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .count-bar .btn { width: auto; min-height: 36px; padding: 6px 12px; font-size: 0.8rem; }
+    .count-bar #prod-count { flex: 1; min-width: 0; }
+    .count-bar #prod-count.on { color: var(--red); font-weight: 700; }
+    .arr-item { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+    .arr-item .n { color: var(--ink-soft); width: 26px; text-align: right; flex: none; }
+    .arr-item .name { flex: 1; min-width: 0; font-weight: 600; }
+    .row-adjust { width: auto; min-height: 44px; padding: 6px 12px; font-size: 0.8rem; margin-top: 6px; }
+  </style>
 </head>
 <body>
   <div class="topbar">
@@ -19,24 +46,29 @@
     <input type="text" id="prod-search" placeholder="Search products…" style="flex:1 1 100%;">
     <select id="prod-cat" onchange="render()"><option value="">All categories</option></select>
     <select id="prod-status" onchange="render()">
-      <option value="">Active + inactive</option>
+      <option value="">All statuses</option>
       <option value="active">Active only</option>
       <option value="inactive">Inactive only</option>
     </select>
   </div>
-  <div id="prod-count" style="background:white;padding:6px 14px 10px;font-size:0.76rem;color:var(--ink-soft);border-bottom:1px solid var(--line);"></div>
+  <div class="count-bar">
+    <span id="prod-count"></span>
+    <button class="btn btn-outline" id="clear-filters-btn" onclick="clearFilters()" style="display:none;">Clear filters</button>
+    <button class="btn btn-outline" id="arrange-btn" onclick="openArrange()" style="display:none;">⇅ Arrange categories</button>
+  </div>
   <div id="prod-list"><div class="empty">Loading…</div></div>
 
   <!-- Discontinued: permanently off the menu, kept only because old bills point
-       at them. Admin-only, hidden while there are none, and collapsed when there
-       are — it must never push the real product list off a phone screen. -->
+       at them. Hidden while there are none, and collapsed when there are — it
+       must never push the real product list off a phone screen. Everyone sees
+       it (as on the desktop page); only an admin can restore. -->
   <div id="disc-section" style="display:none;">
-    <div onclick="toggleDisc()" style="background:white;padding:12px 14px;border-top:8px solid var(--bg);display:flex;align-items:center;justify-content:space-between;gap:8px;">
+    <div onclick="toggleDisc()" style="background:white;padding:12px 14px;min-height:44px;border-top:8px solid var(--bg);display:flex;align-items:center;justify-content:space-between;gap:8px;">
       <span style="font-weight:700;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.1em;font-size:0.72rem;">Discontinued <span id="disc-count" style="text-transform:none;letter-spacing:0;font-weight:400;"></span></span>
       <span id="disc-caret" style="color:var(--ink-soft);font-size:0.9rem;">▸</span>
     </div>
     <div id="disc-body" style="display:none;">
-      <div style="background:white;padding:0 14px 10px;font-size:0.76rem;color:var(--ink-soft);border-bottom:1px solid var(--line);">These could not be deleted because past bills reference them. Restore brings one back as <b>inactive</b> — not straight onto the menu; switch it to Active yourself when you want to sell it again.</div>
+      <div style="background:white;padding:0 14px 10px;font-size:0.76rem;color:var(--ink-soft);border-bottom:1px solid var(--line);">These are not on sale and never appear in the list above or on the POS — they could not be deleted because past bills reference them. Restore brings one back as <b>inactive</b> — not straight onto the menu; switch it to Active yourself when you want to sell it again.</div>
       <div id="disc-list"></div>
     </div>
   </div>
@@ -54,34 +86,77 @@
         <select id="p-cat-sel" onchange="onCatChange()"></select>
         <input type="text" id="p-cat-new" placeholder="Type a new category name" style="display:none;margin-top:6px;">
       </div>
-      <div class="field"><label>Cost price (Rs.)</label><input type="number" id="p-cost" min="0" step="any" inputmode="decimal"></div>
-      <div class="field"><label>Selling price (Rs.)</label><input type="number" id="p-price" min="0" step="any" inputmode="decimal"></div>
+      <div class="field"><label>Cost price (Rs.)</label><input type="number" id="p-cost" min="0" step="any" inputmode="decimal" oninput="updateMarginPreview()"></div>
+      <div class="field"><label>Selling price (Rs.)</label><input type="number" id="p-price" min="0" step="any" inputmode="decimal" oninput="updateMarginPreview()"></div>
       <div class="field"><label>Discount price (optional)</label><input type="number" id="p-disc" min="0" step="any" inputmode="decimal" placeholder="leave blank for none"></div>
-      <div class="field"><label><input type="checkbox" id="p-active" checked> Active (shown in POS)</label></div>
-      <div class="field"><label><input type="checkbox" id="p-track" onchange="onTrackToggle()"> Track finished-product inventory</label></div>
-      <!-- The count is typed here only for a NEW product (opening stock). For an
-           existing one it is shown read-only: saving this sheet never changes
-           stock — "Adjust stock" does, and logs it. -->
-      <div id="stock-fields" style="display:none;">
-        <div class="field" id="p-opening-field"><label>Opening stock</label><input type="number" id="p-qty" min="0" step="1" value="0" inputmode="numeric"></div>
-        <div class="field" id="p-onhand-field" style="display:none;">
-          <label>On hand</label>
-          <div style="display:flex;align-items:center;gap:10px;">
-            <strong id="p-onhand" style="font-size:1.1rem;flex:1;">0</strong>
-            <button class="btn btn-success" style="width:auto;padding:8px 14px;" onclick="openAdjust()">Adjust stock…</button>
+      <div id="p-margin" style="font-size:0.85rem;color:var(--ink-soft);margin:-4px 0 10px;"></div>
+
+      <div class="section">
+        <label class="check"><input type="checkbox" id="p-track" onchange="onTrackToggle()"><span>Track finished-product inventory<small>When on, every sale deducts 1 from the count; recipes are NOT used.</small></span></label>
+        <!-- The count is typed here only for a NEW product (opening stock). For an
+             existing one it is shown read-only: saving this sheet never changes
+             stock — "Adjust stock" does, and logs it. -->
+        <div id="stock-fields" style="display:none;">
+          <div class="field" id="p-opening-field"><label>Opening stock</label><input type="number" id="p-qty" min="0" step="1" value="0" inputmode="numeric"></div>
+          <div class="field" id="p-onhand-field" style="display:none;">
+            <label>On hand</label>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <strong id="p-onhand" style="font-size:1.1rem;flex:1;">0</strong>
+              <button class="btn btn-success" style="width:auto;padding:10px 14px;min-height:44px;" onclick="openAdjust(parseInt($('p-id').value))">Adjust stock…</button>
+            </div>
+            <div class="hint">Saving this form never changes the count. Use <b>Adjust stock</b> for deliveries, waste or a recount. Turning tracking off keeps the count as it is.</div>
           </div>
-          <div style="color:var(--ink-soft);font-size:0.76rem;margin-top:4px;">Saving this form never changes the count. Turning tracking off keeps it as it is.</div>
+          <div class="field"><label>Reorder level (alert below)</label><input type="number" id="p-reorder" min="0" step="1" value="0" inputmode="numeric"></div>
+          <label class="check"><input type="checkbox" id="p-daily-sync"><span>Count in the daily stock sync<small>Asked for before the cash drawer closes, whenever it has stock above 0.</small></span></label>
         </div>
-        <div class="field"><label>Reorder level (alert below)</label><input type="number" id="p-reorder" min="0" step="1" value="0" inputmode="numeric"></div>
       </div>
-      <div class="field">
-        <label>Also deducts stock from <small style="color:var(--ink-soft);">(components)</small></label>
+
+      <div class="section">
+        <div class="section-title">Also deducts stock from</div>
+        <div class="hint" style="margin-top:0;">Components — e.g. "Brownie w/ Ice Cream" deducts 1 Brownie.</div>
         <div id="p-components-list"></div>
-        <div style="display:flex;gap:6px;margin-top:6px;">
-          <select id="p-comp-pick" style="flex:1;padding:8px;border:1.5px solid var(--line);border-radius:8px;background:white;"></select>
-          <input type="number" id="p-comp-qty" min="0" step="1" value="1" style="width:70px;padding:8px;border:1.5px solid var(--line);border-radius:8px;">
-          <button class="btn btn-outline" onclick="addComp()" style="padding:8px 14px;">Add</button>
+        <div class="row">
+          <select id="p-comp-pick" class="mini grow"></select>
         </div>
+        <div class="row">
+          <span class="hint grow" style="margin:0;">Qty per sale</span>
+          <input type="number" id="p-comp-qty" class="mini mini-num" min="0" step="1" value="1" inputmode="numeric" placeholder="Qty">
+          <button class="btn btn-outline add-btn" onclick="addComp()">Add</button>
+        </div>
+      </div>
+
+      <!-- Opened ingredient: the till sells this product only while an opened
+           unit of the ingredient has servings left. -->
+      <div class="section">
+        <div class="section-title">Made from an opened ingredient</div>
+        <div class="hint" style="margin-top:0;">How many one unit of the ingredient makes — e.g. 1 L of Milk makes 2 Milkshakes. When one is opened the till asks how much is in it, and sells this only while one is open.</div>
+        <div id="p-ing-list"></div>
+        <div class="row"><select id="p-ing-pick" class="mini grow"></select></div>
+        <div class="row">
+          <span class="hint grow" style="margin:0;">One makes</span>
+          <input type="number" id="p-ing-servings" class="mini mini-num" min="0" step="any" value="1" inputmode="decimal" placeholder="How many">
+          <button class="btn btn-outline add-btn" onclick="addIngredientLink()">Add</button>
+        </div>
+      </div>
+
+      <!-- Packing: taken out of stock when this product is sold. -->
+      <div class="section">
+        <div class="section-title">Packing used</div>
+        <div class="hint" style="margin-top:0;">E.g. 1 cake box per cake, takeaway only — taken out of stock at payment.</div>
+        <div id="p-pack-list"></div>
+        <div class="row"><select id="p-pack-pick" class="mini grow"></select></div>
+        <div class="row">
+          <input type="number" id="p-pack-qty" class="mini mini-num" min="0" step="any" value="1" inputmode="decimal" placeholder="Qty">
+          <select id="p-pack-applies" class="mini grow">
+            <option value="takeaway">Takeaway only</option>
+            <option value="always">Every sale</option>
+          </select>
+          <button class="btn btn-outline add-btn" onclick="addPackingLink()">Add</button>
+        </div>
+      </div>
+
+      <div class="section">
+        <label class="check"><input type="checkbox" id="p-active" checked><span>Active (shown in POS)</span></label>
       </div>
       <div class="btn-row">
         <button class="btn btn-outline" onclick="closeSheet('prod-sheet')">Cancel</button>
@@ -92,9 +167,10 @@
   </div>
 
   <!-- Adjust stock: the only way to change a tracked product's count once it
-       exists (POST /api/products/:id/stock-adjust). Sits after prod-sheet in
-       the DOM so it opens on top of it; the product sheet stays open beneath,
-       so nothing typed there is lost. -->
+       exists (POST /api/products/:id/stock-adjust). Opened from a list row or
+       from the product sheet; sits after prod-sheet in the DOM so it opens on
+       top of it, and the product sheet stays open beneath, so nothing typed
+       there is lost. -->
   <div class="sheet" id="adj-sheet" onclick="if(event.target===this)closeSheet('adj-sheet')">
     <div class="sheet-inner">
       <div class="sheet-handle"></div>
@@ -107,7 +183,7 @@
           <option value="waste">Waste — removes</option>
           <option value="count">Count — sets to what you counted</option>
         </select>
-        <div id="adj-help" style="color:var(--ink-soft);font-size:0.76rem;margin-top:4px;"></div>
+        <div id="adj-help" class="hint"></div>
       </div>
       <div class="field"><label id="adj-qty-label">How many?</label><input type="number" id="adj-qty" min="0" step="1" inputmode="numeric" oninput="updateAdjustPreview()"></div>
       <div class="field"><label id="adj-reason-label">Reason</label><input type="text" id="adj-reason"></div>
@@ -119,43 +195,88 @@
     </div>
   </div>
 
+  <!-- Category order on the POS. Up/down buttons stand in for dragging. -->
+  <div class="sheet" id="arr-sheet" onclick="if(event.target===this)closeSheet('arr-sheet')">
+    <div class="sheet-inner">
+      <div class="sheet-handle"></div>
+      <h3>Category order on POS</h3>
+      <div class="hint" style="margin:-8px 0 8px;">Tap ↑ / ↓ to move a category. The order here is exactly what cashiers see on the POS.</div>
+      <div id="arr-list"></div>
+      <button class="btn btn-outline" style="margin-top:12px;" onclick="resetArrangeAlpha()">Reset (A–Z)</button>
+      <div class="btn-row" style="margin-top:8px;">
+        <button class="btn btn-outline" onclick="closeSheet('arr-sheet')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveArrange(this)">Save order</button>
+      </div>
+    </div>
+  </div>
+
   <script src="/public/js/mobile.js"></script>
   <script>
     let allProds = [];      // active + inactive (the API leaves discontinued out)
     let discProds = [];     // discontinued only, fetched separately
     let discOpen = false;   // the discontinued section starts collapsed
+    let stockItems = [];    // for the ingredient / packing pickers
+    let syncGroups = [];    // for the Daily sync box (what a group would count)
+
+    const isAdmin = () => !!currentUser && currentUser.role === 'admin';
 
     async function load() {
       await bootMobile();
-      if (currentUser.role !== 'admin') { $('fab').style.display = 'none'; toast('Read-only — admin needed to edit'); }
-      else { $('fab').style.display = 'block'; }
-      await reloadAll();
+      // Writes are adminOnly on the server. A cashier gets a read-only list
+      // rather than forms that can only fail.
+      if (!isAdmin()) { $('fab').style.display = 'none'; toast('Read-only — admin needed to edit'); }
+      else { $('fab').style.display = 'block'; $('arrange-btn').style.display = 'inline-block'; }
+      // Wired once, here: reloadAll() runs again after every save.
       $('prod-search').addEventListener('input', render);
+      $('p-daily-sync').addEventListener('change', (e) => { e.target.dataset.touched = '1'; });
+      $('p-cat-sel').addEventListener('change', refreshProductSyncBox);
+      $('p-cat-new').addEventListener('input', refreshProductSyncBox);
+      await reloadAll();
     }
 
     // Both lists always move together: a delete can push a product out of the
     // main list into the discontinued one, and a restore pulls it back.
     async function reloadAll() {
-      const isAdmin = currentUser.role === 'admin';
-      const [prods, disc] = await Promise.all([
-        api('/api/products'),
-        isAdmin ? api('/api/products?discontinued=1') : Promise.resolve([]),
-      ]);
-      allProds = prods;
-      discProds = disc || [];
+      allProds = await api('/api/products');
+      if (isAdmin()) {
+        // Only the product form uses these. Not fatal: the rest of the page
+        // still works without them, and the pickers say so.
+        try { syncGroups = await api('/api/stock/daily-sync/groups'); } catch { syncGroups = []; }
+        try { stockItems = await api('/api/stock/items'); } catch { stockItems = []; }
+      }
       renderCatOptions();
       render();
+      await loadDiscontinued();
+    }
+
+    // Its own request, and its own failure: a broken discontinued list must not
+    // stop the main list from loading after a save.
+    async function loadDiscontinued() {
+      try {
+        discProds = await api('/api/products?discontinued=1');
+      } catch (err) {
+        discProds = [];
+        toast(`Could not load discontinued products: ${(err && err.message) || 'unknown error'}`, 'error');
+      }
       renderDiscontinued();
+    }
+
+    // The one place that knows which categories exist. `extra` keeps a value that
+    // is no longer on any product (an orphan category, or one a filter still
+    // points at) selectable instead of silently vanishing.
+    function productCategories(extra) {
+      const cats = [...new Set(allProds.map(p => p.category).filter(Boolean))];
+      if (extra && !cats.some(c => c.toLowerCase() === extra.toLowerCase())) cats.push(extra);
+      return cats.sort((a, b) => a.localeCompare(b));
     }
 
     function buildCatSelect(currentValue) {
       const sel = $('p-cat-sel');
       const newInput = $('p-cat-new');
-      const cats = [...new Set(allProds.map(p => p.category).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-      if (currentValue && !cats.some(c => c.toLowerCase() === currentValue.toLowerCase())) cats.push(currentValue);
+      const cats = productCategories(currentValue);
       sel.innerHTML =
         '<option value="">-- Pick a category --</option>' +
-        cats.map(c => `<option value="${c.replace(/"/g, '&quot;')}" ${currentValue && c.toLowerCase() === currentValue.toLowerCase() ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('') +
+        cats.map(c => `<option value="${escapeHtml(c)}" ${currentValue && c.toLowerCase() === currentValue.toLowerCase() ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('') +
         '<option value="__new__">+ Add new category…</option>';
       newInput.value = '';
       newInput.style.display = 'none';
@@ -177,50 +298,85 @@
     function renderCatOptions() {
       const sel = $('prod-cat');
       const prev = sel.value;
-      const cats = sortCategoriesPOS([...new Set(allProds.map(p => p.category).filter(Boolean))]);
+      const cats = productCategories(prev);
       sel.innerHTML = '<option value="">All categories</option>' +
-        cats.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${escapeHtml(c)}</option>`).join('');
-      sel.value = cats.indexOf(prev) !== -1 ? prev : '';
+        cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      sel.value = prev;
+      if (sel.value !== prev) sel.value = '';  // category really is gone: back to "All"
     }
 
-    // Three states now, not two. Discontinued never reaches the main list (the
-    // API excludes it and render() filters it out again), but the badge lives
-    // here so the two lists agree on wording.
+    function filtersActive() {
+      return !!$('prod-search').value.trim() || !!$('prod-cat').value || !!$('prod-status').value;
+    }
+    function clearFilters() {
+      $('prod-search').value = '';
+      $('prod-cat').value = '';
+      $('prod-status').value = '';
+      render();
+    }
+    // Said in red while any filter is on, so a short list is never mistaken for
+    // the whole menu.
+    function updateFilterSummary(shown, total) {
+      const on = filtersActive();
+      const hidden = total - shown;
+      const el = $('prod-count');
+      el.className = on ? 'on' : '';
+      el.textContent = on
+        ? `${shown} of ${total} products` + (hidden > 0 ? ` — ${hidden} hidden by filters` : ' — filters on')
+        : `${total} product${total === 1 ? '' : 's'}`;
+      $('clear-filters-btn').style.display = on ? 'inline-block' : 'none';
+    }
+
+    // Three states, not two. Discontinued never reaches the main list (the API
+    // excludes it and render() filters it out again), but the badge lives here
+    // so the two lists agree on wording.
     function statusBadge(p) {
       if (p.is_discontinued) return '<span class="badge danger">discontinued</span>';
       return p.is_active ? '<span class="badge success">active</span>' : '<span class="badge muted">inactive</span>';
+    }
+    function stockBadge(p) {
+      if (!p.track_stock) return '';
+      const out = p.stock_quantity <= 0;
+      const low = p.stock_reorder_level > 0 && p.stock_quantity <= p.stock_reorder_level;
+      if (out) return '<span class="badge danger">out</span>';
+      if (low) return `<span class="badge warning">low · ${p.stock_quantity}</span>`;
+      return `<span class="badge muted">${p.stock_quantity} on hand</span>`;
     }
 
     // Search + category + status all narrow the same list (AND, not OR).
     function render() {
       const q = $('prod-search').value.toLowerCase().trim();
-      const cat = $('prod-cat').value.toLowerCase();
+      const cat = $('prod-cat').value;
       const status = $('prod-status').value;
-      const filtered = allProds.filter(p => {
-        if (p.is_discontinued) return false;
-        if (q && !(p.name.toLowerCase().includes(q) || (p.category || '').toLowerCase().includes(q))) return false;
-        if (cat && (p.category || '').toLowerCase() !== cat) return false;
+      const live = allProds.filter(p => !p.is_discontinued);
+      const filtered = live.filter(p => {
+        if (q && !(String(p.name || '').toLowerCase().includes(q) || String(p.category || '').toLowerCase().includes(q))) return false;
+        if (cat && String(p.category || '') !== cat) return false;
         if (status === 'active' && !p.is_active) return false;
         if (status === 'inactive' && p.is_active) return false;
         return true;
       });
-      const total = allProds.filter(p => !p.is_discontinued).length;
-      $('prod-count').textContent = filtered.length === total
-        ? `${total} product${total === 1 ? '' : 's'}`
-        : `Showing ${filtered.length} of ${total} — filters are hiding ${total - filtered.length}`;
-      if (!filtered.length) { $('prod-list').innerHTML = `<div class="empty">${total ? 'No products match these filters' : 'No products'}</div>`; return; }
-      const isAdmin = currentUser.role === 'admin';
+      updateFilterSummary(filtered.length, live.length);
+      if (!filtered.length) { $('prod-list').innerHTML = `<div class="empty">${filtersActive() ? 'No products match these filters.' : 'No products found'}</div>`; return; }
+      const admin = isAdmin();
       $('prod-list').innerHTML = filtered.map(p => {
         const eff = p.discount_price || p.selling_price;
+        // Margin on what the customer actually pays: the discount price if set.
+        const margin = eff - (p.cost_price || 0);
+        const marginPct = eff > 0 ? ((margin / eff) * 100).toFixed(0) : 0;
         const priceHtml = p.discount_price
           ? `<s style="color:var(--ink-soft);font-size:0.78rem;">${fmt(p.selling_price)}</s> <strong style="color:var(--red);">${fmt(eff)}</strong>`
           : `<strong>${fmt(eff)}</strong>`;
-        return `<div class="list-item" ${isAdmin ? `onclick="editProd(${p.id})"` : ''} style="display:flex;gap:12px;align-items:center;min-height:52px;">
+        return `<div class="list-item" ${admin ? `onclick="editProd(${p.id})"` : ''} style="display:flex;gap:12px;align-items:center;min-height:52px;">
           <div style="flex:1;min-width:0;">
-            <div class="list-title">${escapeHtml(p.name)} ${statusBadge(p)}</div>
-            <div class="list-meta">${escapeHtml(p.category || '-')} · cost ${fmt(p.cost_price)}${p.track_stock ? ` · on hand ${p.stock_quantity}` : ''}</div>
+            <div class="list-title">${escapeHtml(p.name)} ${statusBadge(p)} ${stockBadge(p)}</div>
+            <div class="list-meta">${escapeHtml(p.category || '-')} · cost ${fmt(p.cost_price || 0)}</div>
+            ${admin && p.track_stock ? `<button class="btn btn-outline row-adjust" onclick="event.stopPropagation(); openAdjust(${p.id})">Adjust stock</button>` : ''}
           </div>
-          <div style="text-align:right;">${priceHtml}</div>
+          <div style="text-align:right;">
+            <div>${priceHtml}</div>
+            <div style="font-size:0.76rem;margin-top:2px;color:${margin > 0 ? 'var(--green)' : 'var(--red)'};">${fmt(margin)} (${marginPct}%)</div>
+          </div>
         </div>`;
       }).join('');
     }
@@ -234,22 +390,24 @@
 
     function renderDiscontinued() {
       const sec = $('disc-section');
-      const isAdmin = currentUser.role === 'admin';
       // Nothing to show: hide the whole section, unless it is open — leaving it
       // up with an empty state is what confirms the last restore worked.
-      if (!isAdmin || (!discProds.length && !discOpen)) { sec.style.display = 'none'; return; }
+      if (!discProds.length && !discOpen) { sec.style.display = 'none'; return; }
       sec.style.display = 'block';
       $('disc-count').textContent = discProds.length ? `(${discProds.length})` : '';
       $('disc-body').style.display = discOpen ? 'block' : 'none';
       $('disc-caret').textContent = discOpen ? '▾' : '▸';
       if (!discProds.length) { $('disc-list').innerHTML = '<div class="empty">Nothing is discontinued — every product is in the list above.</div>'; return; }
+      const admin = isAdmin();
       $('disc-list').innerHTML = discProds.map(p => `<div class="list-item">
         <div class="list-head">
-          <span class="list-title">${escapeHtml(p.name)} ${statusBadge(p)}</span>
-          <span class="list-amount">${fmt(p.discount_price || p.selling_price)}</span>
+          <span class="list-title" style="color:var(--ink-soft);">${escapeHtml(p.name)} ${statusBadge(p)}</span>
+          <span class="list-amount" style="color:var(--ink-soft);"><s>${fmt(p.selling_price)}</s>${p.discount_price ? ` <s>${fmt(p.discount_price)}</s>` : ''}</span>
         </div>
-        <div class="list-meta">${escapeHtml(p.category || '-')} · cost ${fmt(p.cost_price)}</div>
-        <button class="btn btn-outline btn-sm" style="margin-top:8px;width:auto;" onclick="restoreProd(${p.id}, this)">Restore as inactive</button>
+        <div class="list-meta">${escapeHtml(p.category || '-')} · cost ${fmt(p.cost_price || 0)} · not on sale</div>
+        ${admin
+          ? `<button class="btn btn-outline btn-sm" style="margin-top:8px;width:auto;min-height:44px;" onclick="restoreProd(${p.id}, this)">Restore as inactive</button>`
+          : '<div class="list-meta" style="margin-top:6px;">Restore: admin only</div>'}
       </div>`).join('');
     }
 
@@ -267,6 +425,52 @@
       }, 'Restoring…');
     }
 
+    // ===== Arrange categories =====
+    let arrangeList = [];
+    function openArrange() {
+      arrangeList = sortCategoriesPOS(productCategories());
+      renderArrange();
+      openSheet('arr-sheet');
+    }
+    function renderArrange() {
+      if (!arrangeList.length) { $('arr-list').innerHTML = '<div class="empty">No categories yet.</div>'; return; }
+      $('arr-list').innerHTML = arrangeList.map((c, i) => `<div class="arr-item">
+        <span class="n">${i + 1}.</span>
+        <span class="name">${escapeHtml(c)}</span>
+        <button class="btn btn-outline icon-btn" onclick="moveArrange(${i}, -1)" ${i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button>
+        <button class="btn btn-outline icon-btn" onclick="moveArrange(${i}, 1)" ${i === arrangeList.length - 1 ? 'disabled' : ''} aria-label="Move down">↓</button>
+      </div>`).join('');
+    }
+    function moveArrange(i, d) {
+      const j = i + d;
+      if (j < 0 || j >= arrangeList.length) return;
+      [arrangeList[i], arrangeList[j]] = [arrangeList[j], arrangeList[i]];
+      renderArrange();
+    }
+    function resetArrangeAlpha() {
+      arrangeList = [...arrangeList].sort((a, b) => a.localeCompare(b));
+      renderArrange();
+    }
+    async function saveArrange(btn) {
+      await withBusy(btn, async () => {
+        await api('/api/products/category-order', { method: 'PUT', body: { order: arrangeList } });
+        appSettings.category_order = JSON.stringify(arrangeList);
+        toast('Category order saved');
+        closeSheet('arr-sheet');
+      }, 'Saving…');
+    }
+
+    // ===== Product sheet =====
+    function updateMarginPreview() {
+      const cost = parseFloat($('p-cost').value) || 0;
+      const sell = parseFloat($('p-price').value) || 0;
+      const margin = sell - cost;
+      const pct = sell > 0 ? ((margin / sell) * 100).toFixed(0) : 0;
+      $('p-margin').innerHTML = (cost > 0 || sell > 0)
+        ? `Margin: <strong style="color:${margin >= 0 ? 'var(--green)' : 'var(--red)'};">${fmt(margin)} (${pct}%)</strong>`
+        : '';
+    }
+
     function openAdd() {
       $('sheet-title').textContent = 'New product';
       $('p-id').value = '';
@@ -274,46 +478,48 @@
       buildCatSelect('');
       $('p-active').checked = true;
       $('p-track').checked = false;
+      // New products follow their groups unless ticked here.
+      initProductSyncBox(null);
       $('p-qty').value = 0;
       $('p-reorder').value = 0;
       syncStockFields();
       $('p-delete').style.display = 'none';
       currentComponents = [];
       renderComps();
+      currentIngredientLinks = [];
+      currentPackingLinks = [];
+      renderIngredientLinks();
+      renderPackingLinks();
+      updateMarginPreview();
       openSheet('prod-sheet');
     }
 
-    let currentComponents = [];
-    function refreshCompPicker() {
-      const currentId = parseInt($('p-id').value) || 0;
-      const used = new Set(currentComponents.map(c => c.component_product_id));
-      const opts = allProds
-        .filter(p => p.id !== currentId && !used.has(p.id))
-        .sort((a, b) => a.name.localeCompare(b.name));
-      $('p-comp-pick').innerHTML = '<option value="">-- Pick a product --</option>' +
-        opts.map(p => `<option value="${p.id}">${escapeHtml(p.name)}${p.track_stock ? ' · tracked' : ''}</option>`).join('');
-    }
-    function renderComps() {
-      const box = $('p-components-list');
-      if (!currentComponents.length) { box.innerHTML = '<div style="color:var(--ink-soft);font-size:0.85rem;padding:6px 0;">No linked products.</div>'; refreshCompPicker(); return; }
-      box.innerHTML = currentComponents.map((c, i) => {
-        const p = allProds.find(x => x.id === c.component_product_id);
-        const name = p ? p.name : `#${c.component_product_id}`;
-        return `<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line);">
-          <span style="flex:1;"><strong>${escapeHtml(name)}</strong></span>
-          <input type="number" value="${c.quantity}" step="1" min="0" style="width:70px;padding:6px;border:1px solid var(--line);border-radius:6px;" oninput="currentComponents[${i}].quantity = parseFloat(this.value) || 0">
-          <button class="btn btn-danger" onclick="currentComponents.splice(${i},1); renderComps();" style="padding:4px 10px;">×</button>
-        </div>`;
-      }).join('');
-      refreshCompPicker();
-    }
-    function addComp() {
-      const cid = parseInt($('p-comp-pick').value);
-      const qty = parseFloat($('p-comp-qty').value);
-      if (!cid || !qty || qty <= 0) { toast('Pick a product and quantity', 'error'); return; }
-      currentComponents.push({ component_product_id: cid, quantity: qty });
-      $('p-comp-pick').value = ''; $('p-comp-qty').value = '1';
+    function editProd(id) {
+      const p = allProds.find(x => x.id === id);
+      if (!p) return;
+      $('sheet-title').textContent = 'Edit product';
+      $('p-id').value = p.id;
+      $('p-name').value = p.name;
+      buildCatSelect(p.category || '');
+      $('p-cost').value = p.cost_price || 0;
+      $('p-price').value = p.selling_price;
+      $('p-disc').value = p.discount_price || '';
+      $('p-active').checked = !!p.is_active;
+      $('p-track').checked = !!p.track_stock;
+      // What the sync does (its own tick or its group's); saved only if changed.
+      initProductSyncBox(p);
+      $('p-onhand').textContent = p.stock_quantity || 0;
+      $('p-reorder').value = p.stock_reorder_level || 0;
+      syncStockFields();
+      currentComponents = (p.components || []).map(c => ({ component_product_id: c.component_product_id, quantity: c.quantity }));
       renderComps();
+      currentIngredientLinks = (p.ingredient_links || []).map(l => ({ stock_item_id: l.stock_item_id, servings_per_unit: l.servings_per_unit }));
+      currentPackingLinks = (p.packing_links || []).map(l => ({ stock_item_id: l.stock_item_id, quantity: l.quantity, applies_to: l.applies_to }));
+      renderIngredientLinks();
+      renderPackingLinks();
+      updateMarginPreview();
+      $('p-delete').style.display = 'block';
+      openSheet('prod-sheet');
     }
 
     // New product: opening stock is typed here. Existing product: the count is
@@ -327,29 +533,139 @@
     }
     function onTrackToggle() { syncStockFields(); }
 
-    function editProd(id) {
-      const p = allProds.find(x => x.id === id);
-      $('sheet-title').textContent = 'Edit product';
-      $('p-id').value = p.id;
-      $('p-name').value = p.name;
-      buildCatSelect(p.category || '');
-      $('p-cost').value = p.cost_price || 0;
-      $('p-price').value = p.selling_price;
-      $('p-disc').value = p.discount_price || '';
-      $('p-active').checked = !!p.is_active;
-      $('p-track').checked = !!p.track_stock;
-      $('p-onhand').textContent = p.stock_quantity || 0;
-      $('p-reorder').value = p.stock_reorder_level || 0;
-      syncStockFields();
-      currentComponents = (p.components || []).map(c => ({ component_product_id: c.component_product_id, quantity: c.quantity }));
+    // ===== Daily stock sync box =====
+    // Shows what the closing stock sync will do: the product's own tick when it
+    // has one, else its groups (All finished products, or its category) — and
+    // follows a change of category. Only a box the admin TAPPED is saved, as
+    // the product's own choice; left alone it keeps following its groups.
+    const productGroupOn = (category) => syncGroups.some(g => g.group_type === 'all_products' ||
+      (g.group_type === 'product_category' && String(g.group_key).toLowerCase() === String(category || '').trim().toLowerCase()));
+    function initProductSyncBox(p) {
+      const box = $('p-daily-sync');
+      box.dataset.touched = '';
+      box.dataset.follow = !p || p.daily_sync == null ? '1' : '';
+      box.checked = p ? !!p.in_daily_sync : productGroupOn(getCatValue());
+    }
+    function refreshProductSyncBox() {
+      const box = $('p-daily-sync');
+      if (box.dataset.follow === '1' && box.dataset.touched !== '1') box.checked = productGroupOn(getCatValue());
+    }
+
+    // ===== Components (composite products) =====
+    let currentComponents = []; // in-memory buffer for the open sheet
+    function refreshCompPicker() {
+      const currentId = parseInt($('p-id').value) || 0;
+      const used = new Set(currentComponents.map(c => c.component_product_id));
+      const opts = allProds
+        .filter(p => p.id !== currentId && !used.has(p.id))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      $('p-comp-pick').innerHTML = '<option value="">-- Pick a product to link --</option>' +
+        opts.map(p => `<option value="${p.id}">${escapeHtml(p.name)}${p.track_stock ? ' · tracked' : ''}</option>`).join('');
+    }
+    function renderComps() {
+      const box = $('p-components-list');
+      if (!currentComponents.length) { box.innerHTML = '<div class="hint" style="padding:6px 0;">No linked products yet.</div>'; refreshCompPicker(); return; }
+      box.innerHTML = currentComponents.map((c, i) => {
+        const p = allProds.find(x => x.id === c.component_product_id);
+        const name = p ? p.name : `#${c.component_product_id}`;
+        return `<div class="link-row">
+          <div><strong>${escapeHtml(name)}</strong> ${p && p.track_stock ? '<span class="badge success">tracked</span>' : '<span class="badge muted">not tracked</span>'}</div>
+          <div class="row">
+            <span class="hint grow" style="margin:0;">Qty per sale</span>
+            <input type="number" class="mini mini-num" value="${c.quantity}" step="1" min="0" inputmode="numeric" oninput="currentComponents[${i}].quantity = parseFloat(this.value) || 0">
+            <button class="btn btn-danger icon-btn" onclick="currentComponents.splice(${i},1); renderComps();" aria-label="Remove">×</button>
+          </div>
+        </div>`;
+      }).join('');
+      refreshCompPicker();
+    }
+    function addComp() {
+      const cid = parseInt($('p-comp-pick').value);
+      const qty = parseFloat($('p-comp-qty').value);
+      if (!cid) { toast('Pick a product first', 'error'); return; }
+      if (!qty || qty <= 0) { toast('Enter a valid quantity', 'error'); return; }
+      currentComponents.push({ component_product_id: cid, quantity: qty });
+      $('p-comp-pick').value = ''; $('p-comp-qty').value = '1';
       renderComps();
-      $('p-delete').style.display = 'block';
-      openSheet('prod-sheet');
+    }
+
+    // ===== Stock links: opened ingredient + packing =====
+    // Both are sent whole on save and replace what is stored. Stock items of
+    // any category can be picked: a shop that keeps milk boxes under "Dairy"
+    // must still be able to link them.
+    let currentIngredientLinks = []; // { stock_item_id, servings_per_unit }
+    let currentPackingLinks = [];    // { stock_item_id, quantity, applies_to }
+
+    const stockItemName = (id) => {
+      const s = stockItems.find(x => x.id === id);
+      return s ? s.name : `#${id}`;
+    };
+    const stockItemUnit = (id) => (stockItems.find(x => x.id === id) || {}).unit || 'unit';
+
+    function stockPickerOptions(usedIds) {
+      const opts = stockItems
+        .filter(s => !usedIds.has(s.id))
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map(s => `<option value="${s.id}">${escapeHtml(s.name)}${s.category_name ? ' · ' + escapeHtml(s.category_name) : ''}</option>`).join('');
+      return (stockItems.length ? '<option value="">-- Pick a stock item --</option>' : '<option value="">No stock items yet — add them on the Stock page</option>') + opts;
+    }
+
+    function renderIngredientLinks() {
+      $('p-ing-list').innerHTML = !currentIngredientLinks.length
+        ? '<div class="hint" style="padding:6px 0;">Not made from an opened ingredient.</div>'
+        : currentIngredientLinks.map((l, i) => `<div class="link-row">
+            <div>One <strong>${escapeHtml(stockItemUnit(l.stock_item_id))}</strong> of <strong>${escapeHtml(stockItemName(l.stock_item_id))}</strong> makes</div>
+            <div class="row">
+              <input type="number" class="mini mini-num" value="${l.servings_per_unit}" step="any" min="0" inputmode="decimal" oninput="currentIngredientLinks[${i}].servings_per_unit = parseFloat(this.value) || 0">
+              <span class="hint grow" style="margin:0;">of this</span>
+              <button class="btn btn-danger icon-btn" onclick="currentIngredientLinks.splice(${i},1); renderIngredientLinks();" aria-label="Remove">×</button>
+            </div>
+          </div>`).join('');
+      $('p-ing-pick').innerHTML = stockPickerOptions(new Set(currentIngredientLinks.map(l => l.stock_item_id)));
+    }
+
+    function addIngredientLink() {
+      const sid = parseInt($('p-ing-pick').value);
+      const n = parseFloat($('p-ing-servings').value);
+      if (!sid) { toast('Pick an ingredient first', 'error'); return; }
+      if (!n || n <= 0) { toast('Say how many one unit makes', 'error'); return; }
+      currentIngredientLinks.push({ stock_item_id: sid, servings_per_unit: n });
+      $('p-ing-servings').value = '1';
+      renderIngredientLinks();
+    }
+
+    function renderPackingLinks() {
+      $('p-pack-list').innerHTML = !currentPackingLinks.length
+        ? '<div class="hint" style="padding:6px 0;">No packing linked.</div>'
+        : currentPackingLinks.map((l, i) => `<div class="link-row">
+            <div><strong>${escapeHtml(stockItemName(l.stock_item_id))}</strong></div>
+            <div class="row">
+              <input type="number" class="mini mini-num" value="${l.quantity}" step="any" min="0" inputmode="decimal" oninput="currentPackingLinks[${i}].quantity = parseFloat(this.value) || 0">
+              <select class="mini grow" onchange="currentPackingLinks[${i}].applies_to = this.value">
+                <option value="takeaway"${l.applies_to !== 'always' ? ' selected' : ''}>Takeaway only</option>
+                <option value="always"${l.applies_to === 'always' ? ' selected' : ''}>Every sale</option>
+              </select>
+              <button class="btn btn-danger icon-btn" onclick="currentPackingLinks.splice(${i},1); renderPackingLinks();" aria-label="Remove">×</button>
+            </div>
+          </div>`).join('');
+      $('p-pack-pick').innerHTML = stockPickerOptions(new Set(currentPackingLinks.map(l => l.stock_item_id)));
+    }
+
+    function addPackingLink() {
+      const sid = parseInt($('p-pack-pick').value);
+      const q = parseFloat($('p-pack-qty').value);
+      if (!sid) { toast('Pick a packing item first', 'error'); return; }
+      if (!q || q <= 0) { toast('Enter how many one of this product uses', 'error'); return; }
+      currentPackingLinks.push({ stock_item_id: sid, quantity: q, applies_to: $('p-pack-applies').value });
+      $('p-pack-qty').value = '1';
+      renderPackingLinks();
     }
 
     async function saveProd(btn) {
       const id = $('p-id').value;
       const disc = $('p-disc').value;
+      const tracked = $('p-track').checked;
+      const syncBox = $('p-daily-sync');
       const body = {
         name: $('p-name').value.trim(),
         category: getCatValue() || 'General',
@@ -357,34 +673,47 @@
         selling_price: parseFloat($('p-price').value),
         discount_price: disc ? parseFloat(disc) : null,
         is_active: $('p-active').checked ? 1 : 0,
-        track_stock: $('p-track').checked ? 1 : 0,
+        track_stock: tracked ? 1 : 0,
+        // Only meaningful with tracking on (the server clears it otherwise).
+        // Only a change is sent; left alone it keeps following its groups.
+        daily_sync: !tracked ? undefined : (syncBox.dataset.touched === '1' ? (syncBox.checked ? 1 : 0) : undefined),
         stock_reorder_level: parseFloat($('p-reorder').value) || 0,
         components: currentComponents.filter(c => c.component_product_id && c.quantity > 0),
+        // Sent whole: they replace what is stored. A row edited to 0 is sent as
+        // is, so the server refuses it with a reason instead of quietly dropping
+        // the link.
+        ingredient_links: currentIngredientLinks,
+        packing_links: currentPackingLinks,
       };
       if (!body.name) { toast('Name required', 'error'); return; }
-      if (!body.selling_price) { toast('Selling price required', 'error'); return; }
+      // Blank / NaN would become JSON null and blow up on selling_price NOT NULL.
+      if (!body.selling_price || body.selling_price < 0) { toast('Selling price is required', 'error'); return; }
       await withBusy(btn, async () => {
         // Only a NEW product carries a count; an edit never changes stock.
         if (id) await api(`/api/products/${id}`, { method: 'PUT', body });
         else await api('/api/products', { method: 'POST', body: { ...body, stock_quantity: Math.max(0, parseFloat($('p-qty').value) || 0) } });
         closeSheet('prod-sheet');
-        toast('Saved');
+        toast('Product saved!');
         await reloadAll();
       }, 'Saving…');
     }
 
     // ===== Adjust stock =====
+    // POST /api/products/:id/stock-adjust. Each type is a different question:
+    // what came in, what was thrown away, or what is actually on the shelf.
     const ADJUST_TEXT = {
-      received: { help: 'Freshly baked or delivered. Adds to what is on hand.', qty: 'How many came in?', reason: 'Note (optional)', placeholder: 'e.g., morning bake' },
-      waste: { help: 'Thrown away (expired, damaged). Removes from on hand; counted as a loss at cost price in the reports.', qty: 'How many were thrown away?', reason: 'Reason (required)', placeholder: 'e.g., expired' },
-      count: { help: 'You counted the shelf. On hand is SET to your count; the difference is recorded.', qty: 'How many did you count?', reason: 'Reason (required)', placeholder: 'e.g., end-of-day count' },
+      received: { help: 'Freshly baked or delivered units. Adds to what is on hand.', qty: 'How many came in?', reason: 'Note (optional)', placeholder: 'e.g., morning bake, supplier delivery' },
+      waste: { help: 'Units thrown away (expired, damaged, dropped). Removes from what is on hand and is counted as a loss at cost price in the reports.', qty: 'How many were thrown away?', reason: 'Reason (required)', placeholder: 'e.g., expired, damaged' },
+      count: { help: 'You counted the shelf. On hand is SET to the number you counted; the difference is recorded.', qty: 'How many did you count?', reason: 'Reason (required)', placeholder: 'e.g., end-of-day count' },
     };
 
+    let adjId = null;  // the product being adjusted: from a list row or the open sheet
     function adjProduct() {
-      return allProds.find(x => x.id === parseInt($('p-id').value));
+      return allProds.find(x => x.id === adjId);
     }
 
-    function openAdjust() {
+    function openAdjust(id) {
+      adjId = id;
       const p = adjProduct();
       if (!p) { toast('Save the product first', 'error'); return; }
       $('adj-title').textContent = 'Adjust stock · ' + p.name;
@@ -415,7 +744,7 @@
       const type = $('adj-type').value;
       const next = type === 'received' ? onHand + qty : type === 'waste' ? onHand - qty : qty;
       el.style.color = next < 0 ? 'var(--red)' : 'var(--ink)';
-      el.textContent = next < 0 ? `Only ${onHand} on hand — cannot throw away ${qty}.` : `On hand: ${onHand} → ${next}`;
+      el.textContent = next < 0 ? `Only ${onHand} on hand — you cannot throw away ${qty}.` : `On hand: ${onHand} → ${next}`;
     }
 
     async function saveAdjust(btn) {
@@ -434,9 +763,11 @@
         closeSheet('adj-sheet');
         toast(`Stock ${r.previous} → ${r.stock_quantity}${r.cost_loss ? ` — loss ${fmt(r.cost_loss)}` : ''}`);
         await reloadAll();
-        // The product sheet is still open underneath: show it the new count.
-        const updated = allProds.find(x => x.id === p.id);
-        if (updated) $('p-onhand').textContent = updated.stock_quantity || 0;
+        // If the product sheet is open underneath on this product, show it the new count.
+        if (parseInt($('p-id').value) === p.id) {
+          const updated = allProds.find(x => x.id === p.id);
+          if (updated) $('p-onhand').textContent = updated.stock_quantity || 0;
+        }
       }, 'Saving…');
     }
 
@@ -444,21 +775,21 @@
     //   { success }                       → the row is gone for good
     //   { success, discontinued, reason } → sold in the past, so it was moved to
     //                                       Discontinued instead of deleted
-    //   400                               → refused (a recipe uses it, or it is
-    //                                       in a live cart). withBusy already
-    //                                       toasts the server's message, which
-    //                                       names the blocker, so we let it throw.
+    //   400                               → refused (a component of another
+    //                                       product, or in a live cart).
+    //                                       withBusy already toasts the server's
+    //                                       message, which names the blocker.
     async function delProd(btn) {
       const id = $('p-id').value;
       if (!id) return;
       const name = $('p-name').value.trim() || 'this product';
-      if (!confirm(`Delete "${name}"?\n\nIf it has ever been sold it cannot be deleted — it will be moved to Discontinued instead, so old bills still add up.`)) return;
+      if (!confirm(`Delete "${name}"?\n\nIf it has already been sold it cannot be deleted — it will be moved to Discontinued instead: permanently off the menu, but kept so past bills still read correctly.`)) return;
       await withBusy(btn, async () => {
         const r = await api(`/api/products/${id}`, { method: 'DELETE' });
         closeSheet('prod-sheet');
         if (r.discontinued) {
           discOpen = true;   // open the section so it is obvious where it went
-          toast(`"${name}" appears in past sales — not deleted, moved to Discontinued.`);
+          toast(`"${name}" appears in past sales — not deleted, moved to Discontinued.${r.reason ? ` (${r.reason})` : ''}`);
         } else {
           toast('Product deleted');
         }

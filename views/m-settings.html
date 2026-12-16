@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#e83e8c">
+  <title>KUKI · Settings</title>
+  <link rel="icon" href="/public/img/kuki_logo.png">
+  <link rel="stylesheet" href="/public/css/mobile.css">
+  <style>
+    .hint { font-size: 0.78rem; color: var(--ink-soft); margin-top: 4px; line-height: 1.35; }
+    .toggle-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 6px 0 12px; min-height: 44px; }
+    .toggle-row .t-label { font-size: 0.92rem; font-weight: 600; }
+    .toggle-row input { width: 26px; height: 26px; flex-shrink: 0; margin-top: 2px; accent-color: var(--pink); }
+    .card .btn + .hint { margin-top: 6px; }
+    .card h3 { margin: 16px 0 6px; font-size: 0.85rem; font-weight: 700; }
+    a.btn { display: block; text-align: center; box-sizing: border-box; }
+    .snap { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .snap:last-child { border-bottom: none; }
+    .snap .s-day { font-weight: 600; font-size: 0.92rem; }
+    .snap .s-meta { font-size: 0.75rem; color: var(--ink-soft); margin-top: 2px; }
+    .snap .btn { width: auto; min-height: 44px; }
+    .act { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 0.85rem; }
+    .act:last-child { border-bottom: none; }
+    .act .a-when { font-size: 0.72rem; color: var(--ink-soft); }
+    #activity-log { max-height: 360px; overflow-y: auto; }
+    details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-soft); font-weight: 700; }
+    .kbd-row { display: flex; gap: 10px; padding: 6px 0; font-size: 0.88rem; }
+    kbd { background: #f3f4f6; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; font-size: 0.8rem; min-width: 34px; text-align: center; }
+    .save-bar { position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 14px; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <a href="/m" class="back">‹</a>
+    <h1>Settings</h1>
+    <a href="/settings?desktop=1" class="right">Desktop</a>
+  </div>
+
+  <div class="empty" id="loading">Loading…</div>
+  <div class="container" id="denied" style="display:none;">
+    <div class="empty">Settings are for admins only.</div>
+  </div>
+
+  <div class="container" id="page" style="display:none;">
+    <div class="card">
+      <h2>Shop information</h2>
+      <div class="field"><label for="s-shop-name">Shop name</label><input type="text" id="s-shop-name"></div>
+      <div class="field"><label for="s-shop-address">Address</label><input type="text" id="s-shop-address"></div>
+      <div class="field"><label for="s-shop-phone">Phone</label><input type="tel" id="s-shop-phone" inputmode="tel"></div>
+    </div>
+
+    <div class="card">
+      <h2>Billing</h2>
+      <div class="field"><label for="s-tax-rate">Tax rate (%)</label><input type="number" id="s-tax-rate" step="any" min="0" inputmode="decimal"></div>
+      <div class="field"><label for="s-currency">Currency symbol</label><input type="text" id="s-currency" maxlength="5"></div>
+      <div class="field">
+        <label for="s-default-order-type">Each sale starts as</label>
+        <select id="s-default-order-type">
+          <option value="takeaway">Takeaway</option>
+          <option value="dine_in">Dine in</option>
+        </select>
+        <div class="hint">The till's Takeaway / Dine in toggle starts here for every new sale. Takeaway sales use the packing set on each product.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Thermal printer</h2>
+      <div class="field">
+        <label for="s-printer-type">Printer type</label>
+        <select id="s-printer-type">
+          <option value="none">None (Print via browser)</option>
+          <option value="usb">USB Printer</option>
+          <option value="network">Network Printer</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="s-printer-address">Printer address / port</label>
+        <input type="text" id="s-printer-address" placeholder="e.g., //localhost/printer or 192.168.1.100:9100" autocapitalize="off" autocorrect="off" spellcheck="false">
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Cash shift discipline</h2>
+      <label class="toggle-row" for="s-enforce-shift">
+        <span>
+          <span class="t-label">Require cash drawer to be opened (and not yet closed) before allowing sales</span>
+          <div class="hint">When on, cashiers can't take any payment until the day's opening float is recorded, and sales are blocked once the drawer is closed for the day.</div>
+        </span>
+        <input type="checkbox" id="s-enforce-shift">
+      </label>
+      <div class="field">
+        <label for="s-variance-limit">Variance allowed at close (Rs)</label>
+        <input type="number" id="s-variance-limit" min="0" step="any" inputmode="decimal">
+        <div class="hint">A drawer closing more than this over <em>or</em> short needs an admin's approval.</div>
+      </div>
+      <label class="toggle-row" for="s-charge-small">
+        <span>
+          <span class="t-label">Charge small shortages too</span>
+          <div class="hint">On: a cash shortage <em>within</em> the allowance (at a close or a handover) also goes on the holder's pending account. Off: only shortages an admin approves are charged.</div>
+        </span>
+        <input type="checkbox" id="s-charge-small">
+      </label>
+    </div>
+
+    <div class="save-bar">
+      <button class="btn btn-primary" onclick="saveSettings(this)">Save settings</button>
+    </div>
+
+    <div class="card">
+      <h2>Data management</h2>
+      <button class="btn btn-outline" onclick="downloadFile('/api/settings/backup', 'shop-backup.db', this)">Download database backup</button>
+      <div class="hint">A complete copy of everything up to this moment. Keep it somewhere off this machine (Google Drive, a USB stick).</div>
+
+      <h3>Automatic daily snapshots</h3>
+      <div class="hint" style="margin-bottom:6px;">The server keeps one snapshot per business day for the last 14 days, taken when the system first runs that day. They are stored on the same server as the live data, so still download a backup above from time to time.</div>
+      <div id="backup-list"><div class="hint">Loading…</div></div>
+    </div>
+
+    <div class="card">
+      <h2>Printer drivers</h2>
+      <div class="hint" style="margin-bottom:10px;">Download the Windows driver for the XP-P502A / XP-58 thermal printer. Run the installer with the printer powered on and connected via USB. (It installs on a Windows PC, not on this phone.)</div>
+      <a href="/public/downloads/xprinter-driver.zip" class="btn btn-outline" download="xprinter-driver.zip">Download XPrinter driver (Windows)</a>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>Keyboard shortcuts (POS on a PC)</summary>
+        <div class="kbd-row"><kbd>F2</kbd><span>Search products</span></div>
+        <div class="kbd-row"><kbd>F9</kbd><span>Pay with Cash</span></div>
+        <div class="kbd-row"><kbd>F10</kbd><span>Pay with Card</span></div>
+        <div class="kbd-row"><kbd>F11</kbd><span>Pay with LankaQR</span></div>
+        <div class="kbd-row"><kbd>Esc</kbd><span>Close the open dialog</span></div>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>Recent activity</h2>
+      <div id="activity-log"><div class="hint">Loading…</div></div>
+    </div>
+  </div>
+
+  <script src="/public/js/mobile.js"></script>
+  <script>
+    async function load() {
+      await bootMobile();
+      // Every route behind this page is adminOnly; the dashboard hides the link
+      // from cashiers, so this only catches someone typing the address.
+      if (!currentUser || currentUser.role !== 'admin') { $('denied').style.display = 'block'; return; }
+      // Read again rather than trusting appSettings: bootMobile() swallows a
+      // failure and leaves {}, and a form filled from that would save blanks
+      // over the real settings. This throws instead, and the form stays empty.
+      const s = await api('/api/settings');
+      $('s-shop-name').value = s.shop_name || '';
+      $('s-shop-address').value = s.shop_address || '';
+      $('s-shop-phone').value = s.shop_phone || '';
+      $('s-tax-rate').value = s.tax_rate || '0';
+      $('s-currency').value = s.currency_symbol || 'Rs.';
+      $('s-default-order-type').value = s.default_order_type === 'dine_in' ? 'dine_in' : 'takeaway';
+      $('s-printer-type').value = s.printer_type || 'none';
+      $('s-printer-address').value = s.printer_address || '';
+      // Shift discipline is ON unless it was explicitly turned off.
+      $('s-enforce-shift').checked = (s.enforce_cash_shift ?? '1') === '1';
+      $('s-variance-limit').value = s.cash_variance_limit ?? '200';
+      $('s-charge-small').checked = s.charge_small_shortages === '1';
+      // Only now: an empty form must never be on screen to be saved.
+      $('page').style.display = 'block';
+
+      loadActivity();
+      loadBackupList();
+    }
+
+    // Separate and never fatal, so a slow log cannot hold up the form.
+    async function loadActivity() {
+      try {
+        const log = await api('/api/settings/activity-log?limit=50');
+        $('activity-log').innerHTML = log.map(l => `<div class="act">
+            <strong>${escapeHtml(l.user_name || 'System')}</strong> ${escapeHtml(String(l.action || '').replace(/_/g, ' '))}
+            <div class="a-when">${escapeHtml(formatDateTime(l.created_at))}</div>
+          </div>`).join('') || '<div class="hint">No activity yet</div>';
+      } catch (err) {
+        $('activity-log').innerHTML = `<div class="hint" style="color:var(--red);">Could not load activity: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    // On its own, and not awaited above: a failure listing snapshots must not
+    // stop the rest of the settings page from loading. The filenames come from
+    // the server's strict shop-YYYY-MM-DD.db pattern; escaped and encoded anyway.
+    async function loadBackupList() {
+      const el = $('backup-list');
+      try {
+        const snaps = await api('/api/settings/backups');
+        if (!snaps.length) {
+          el.innerHTML = '<div class="hint">No snapshots yet. The first one is taken automatically when the server starts.</div>';
+          return;
+        }
+        el.innerHTML = snaps.map(s => `<div class="snap">
+            <div>
+              <div class="s-day">${escapeHtml(formatSnapshotDay(s.date))}</div>
+              <div class="s-meta">Taken ${escapeHtml(formatDateTime(s.created_at))} · ${escapeHtml(formatBytes(s.size))}</div>
+            </div>
+            <button class="btn btn-outline btn-sm" data-file="${escapeHtml(s.file)}" onclick="downloadFile('/api/settings/backups/' + encodeURIComponent(this.dataset.file), this.dataset.file, this)">Download</button>
+          </div>`).join('');
+      } catch (err) {
+        el.innerHTML = `<div class="hint" style="color:var(--red);">Could not load snapshots: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    // s.date is a bare business date (YYYY-MM-DD). formatDate() would read it as
+    // a DB timestamp and shift it, so format it as the calendar day it already
+    // is - in UTC, so no timezone shift can move it a day.
+    function formatSnapshotDay(d) {
+      return new Date(`${d}T00:00:00Z`).toLocaleDateString('en-LK', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' });
+    }
+
+    function formatBytes(n) {
+      if (n < 1024) return `${n} B`;
+      if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
+      return `${(n / 1024 / 1024).toFixed(1)} MB`;
+    }
+
+    // A backup download, fetched rather than linked. The server builds the
+    // backup on request (a VACUUM INTO snapshot) and can take a few seconds on a
+    // cold start, or fail with a JSON error. A plain link on Android Chrome just
+    // sits there and then opens that error as a page; fetching lets the button
+    // show it is busy and turns a failure into a toast. The file is then handed
+    // to Chrome as a blob with a download name, which Android saves to Downloads.
+    async function downloadFile(url, fallbackName, btn) {
+      await withBusy(btn, async () => {
+        const res = await fetch(url);
+        if (res.status === 401) { window.location.href = '/login'; return; }
+        if (!res.ok) {
+          let msg = `Download failed (${res.status})`;
+          try { const j = await res.json(); if (j && j.error) msg = j.error; } catch {}
+          throw new Error(msg);
+        }
+        const blob = await res.blob();
+        const m = /filename="?([^";]+)"?/i.exec(res.headers.get('Content-Disposition') || '');
+        const name = m ? m[1] : fallbackName;
+        const href = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = href;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        // Not revoked straight away: Android Chrome reads the blob after click()
+        // returns, and revoking it first produces a failed, empty download.
+        setTimeout(() => URL.revokeObjectURL(href), 60000);
+        toast('Saved to Downloads: ' + name);
+      }, 'Preparing…');
+    }
+
+    // Blank or nonsense must not save as "0 allowed" (every close would need the
+    // owner) — throws, which withBusy shows as a toast and nothing is saved.
+    function varianceLimitInput() {
+      const raw = $('s-variance-limit').value.trim();
+      const n = Number(raw);
+      if (raw === '' || !Number.isFinite(n) || n < 0) throw new Error('Variance allowed at close must be an amount of 0 or more');
+      return String(n);
+    }
+
+    // Same body as the desktop page. The server checks the printer address and
+    // answers with a reason, which withBusy shows as a toast.
+    async function saveSettings(btn) {
+      await withBusy(btn, async () => {
+        await api('/api/settings', {
+          method: 'PUT',
+          body: {
+            shop_name: $('s-shop-name').value,
+            shop_address: $('s-shop-address').value,
+            shop_phone: $('s-shop-phone').value,
+            tax_rate: $('s-tax-rate').value,
+            currency_symbol: $('s-currency').value,
+            default_order_type: $('s-default-order-type').value,
+            printer_type: $('s-printer-type').value,
+            printer_address: $('s-printer-address').value,
+            enforce_cash_shift: $('s-enforce-shift').checked ? '1' : '0',
+            cash_variance_limit: varianceLimitInput(),
+            charge_small_shortages: $('s-charge-small').checked ? '1' : '0',
+          },
+        });
+        toast('Settings saved!');
+      }, 'Saving…');
+    }
+
+    load()
+      .then(() => { $('loading').style.display = 'none'; })
+      .catch(err => { $('loading').textContent = 'Could not load settings: ' + err.message; });
+  </script>
+</body>
+</html>

@@ -11,10 +11,11 @@
     .stats-hero {
       background: linear-gradient(135deg, var(--pink) 0%, var(--pink-dark) 100%);
       color: white;
-      margin: -14px 14px 0;
+      /* Not tucked up under the top bar any more: the bar is sticky and sits
+         above this card, so the overlap hid the "Today's sales" label. */
+      margin: 12px 14px 0;
       border-radius: 16px;
       padding: 18px;
-      transform: translateY(-12px);
       box-shadow: 0 6px 18px rgba(232, 62, 140, 0.25);
     }
     .stats-hero .label { font-size: 0.72rem; opacity: 0.85; text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 4px; }
@@ -60,12 +61,30 @@
     .card-secondary .stock-item.out { box-shadow: none; padding-left: 0; }
     .card-secondary .stock-name { color: var(--ink-soft); }
     .quick-links { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
-    .quick-link { background: var(--card); border-radius: 12px; padding: 14px; text-align: center; color: var(--ink); font-weight: 600; font-size: 0.85rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04); }
+    .quick-link { background: var(--card); border-radius: 12px; padding: 14px; text-align: center; color: var(--ink); font-weight: 600; font-size: 0.85rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04); min-height: 44px; }
     .quick-link .qi { font-size: 1.5rem; display: block; margin-bottom: 4px; }
+    /* Same groups as the desktop side menu, so the owner finds things in the same place. */
+    .nav-group { margin: 18px 2px 0; font-size: 0.7rem; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.12em; }
+    .nav-group + .quick-links { margin-top: 8px; }
     .topbar img { height: 32px; filter: brightness(0) invert(1); }
     .who { font-size: 0.78rem; opacity: 0.9; text-align: right; }
     .who strong { font-size: 0.92rem; display: block; }
+    .who .role { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.08em; background: rgba(255,255,255,0.22); border-radius: 999px; padding: 1px 7px; margin-right: 4px; }
     .who .desk-link { color: white; opacity: 0.85; font-size: 0.7rem; text-decoration: underline; }
+    /* A loss must not read like a profit: white chip, red figure. */
+    .stats-row .mini.neg { background: white; color: var(--red); }
+    .stats-recv .note { font-size: 0.7rem; opacity: 0.85; margin-bottom: 4px; }
+    .card-sub { font-size: 0.78rem; color: var(--ink-soft); margin: -4px 0 10px; }
+    .bill-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
+    .bill-row:last-child { border-bottom: none; }
+    .bill-main { flex: 1; min-width: 0; }
+    .bill-token { font-weight: 700; }
+    .bill-cust { color: var(--ink-soft); font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bill-right { text-align: right; white-space: nowrap; }
+    .bill-amt { font-weight: 700; }
+    .bill-meta { font-size: 0.72rem; color: var(--ink-soft); margin-top: 2px; }
+    .stat-tile .sub { font-size: 0.72rem; color: var(--ink-soft); margin-top: 2px; }
+    .logout-btn { margin-top: 22px; min-height: 48px; }
   </style>
 </head>
 <body>
@@ -74,7 +93,7 @@
     <h1 style="margin-left:8px;">Dashboard</h1>
     <div class="who">
       <strong id="user-name">…</strong>
-      <a href="/?desktop=1" class="desk-link">Desktop</a>
+      <span class="role" id="user-role" style="display:none;"></span><a href="/?desktop=1" class="desk-link">Desktop</a>
     </div>
   </div>
 
@@ -84,9 +103,17 @@
   </div>
 
   <div class="container">
+    <!-- The desktop dashboard's count tiles. Filled from /api/dashboard/stats. -->
+    <div class="stat-grid" id="count-tiles" style="display:none;">
+      <div class="stat-tile"><div class="label">Active products</div><div class="val" id="stat-products">-</div></div>
+      <div class="stat-tile"><div class="label">Total customers</div><div class="val" id="stat-customers">-</div></div>
+      <div class="stat-tile"><div class="label">Needs attention</div><div class="val red" id="stat-lowstock">-</div><div class="sub" id="stat-out-earlier"></div></div>
+      <a class="stat-tile" href="/m/pos" style="background:linear-gradient(135deg,var(--pink),var(--pink-dark));color:white;display:flex;align-items:center;justify-content:center;font-weight:700;min-height:44px;">🛒&nbsp;Open POS</a>
+    </div>
     <!-- Admin only, and only while something is waiting. -->
     <div class="card" id="card-disposals" style="display:none;">
       <h2>Disposals waiting for approval <span id="disposals-count" style="color:var(--red);"></span></h2>
+      <div class="card-sub">Waste reported by cashiers. The stock is set aside until you decide.</div>
       <div id="disposals-list"></div>
     </div>
     <div class="card" id="card-pending">
@@ -99,25 +126,23 @@
     </div>
     <div class="card">
       <h2>Needs attention now <span id="stock-count" style="color:var(--red);"></span></h2>
+      <div class="card-sub">Low stock, plus anything that ran out today.</div>
       <div id="stock-section"><div class="empty">Loading…</div></div>
     </div>
     <div class="card card-secondary" id="card-oos-earlier" style="display:none;">
       <h2>Out of stock earlier <span id="oos-earlier-count"></span></h2>
+      <div class="card-sub">Ran out before today — a standing gap you may already know about.</div>
       <div id="oos-earlier-list"></div>
       <button class="btn btn-outline btn-sm" id="oos-earlier-toggle" style="display:none;margin-top:10px;min-height:44px;" onclick="toggleOosEarlier()">Show all</button>
     </div>
-    <div class="quick-links">
-      <a class="quick-link" href="/m/pos"><span class="qi">🛒</span>POS</a>
-      <a class="quick-link" href="/m/bills"><span class="qi">🧾</span>Bills</a>
-      <a class="quick-link" href="/m/preorders" id="ql-preorders"><span class="qi">📅</span>Pre-orders</a>
-      <a class="quick-link" href="/m/cash" id="ql-cash"><span class="qi">💵</span>Cash Drawer</a>
-      <a class="quick-link" href="/m/expenses"><span class="qi">💸</span>Expenses</a>
-      <a class="quick-link" href="/m/products"><span class="qi">🎂</span>Products</a>
-      <a class="quick-link" href="/m/stock"><span class="qi">📦</span>Stock</a>
-      <a class="quick-link" href="/m/customers"><span class="qi">👥</span>Customers</a>
-      <a class="quick-link" href="/m/tasks"><span class="qi">✅</span>Tasks</a>
-      <a class="quick-link" href="/m/reports"><span class="qi">📊</span>Reports</a>
+    <div class="card">
+      <h2>Recent bills today</h2>
+      <div id="recent-bills"><div class="empty">Loading…</div></div>
     </div>
+    <!-- The phone's only navigation: built by renderNav() once the role is known,
+         so a cashier never sees an admin-only link flash in. -->
+    <div id="nav-links"></div>
+    <button class="btn btn-outline logout-btn" onclick="logout(this)">Log out</button>
   </div>
 
   <script src="/public/js/mobile.js"></script>
@@ -127,6 +152,9 @@
         await bootMobile();
         const data = await api('/api/mobile/dashboard');
         $('user-name').textContent = currentUser.full_name;
+        $('user-role').textContent = currentUser.role;
+        $('user-role').style.display = 'inline-block';
+        renderNav();
         renderHero(data.today, data.date);
         renderPending(data.pending_expenses, currentUser.role === 'admin');
         loadDisposals();
@@ -134,7 +162,116 @@
         renderStock(data);
         showCashApprovals();
         showPreordersDue();
+        showExpensesPending(data.pending_expenses);
+        loadDesktopStats();
       } catch (err) { toast(err.message, 'error'); }
+    }
+
+    // ===== Navigation =====
+    // The phone has no side menu, so this list IS the menu. It mirrors
+    // renderLayout() in public/js/app.js item for item: same groups, same
+    // admin-only flags, same badges. The API refuses a cashier on those pages
+    // anyway; hiding the links just keeps them from tapping into an error.
+    // (The dashboard itself is this page, so it has no link.)
+    const NAV = [
+      { group: 'Sales' },
+      { path: '/m/pos', icon: '🛒', label: 'POS' },
+      { path: '/m/preorders', icon: '📅', label: 'Pre-orders', id: 'ql-preorders' },
+      { path: '/m/bills', icon: '🧾', label: 'Bills' },
+      { path: '/m/customers', icon: '👥', label: 'Customers' },
+      { path: '/m/tasks', icon: '✅', label: 'Daily Tasks' },
+      { group: 'Inventory' },
+      { path: '/m/products', icon: '🎂', label: 'Products', admin: true },
+      { path: '/m/recipes', icon: '📖', label: 'Recipes', admin: true },
+      { path: '/m/stock', icon: '📦', label: 'Stock', admin: true },
+      { path: '/m/history', icon: '🕓', label: 'Stock History', admin: true },
+      { group: 'Finance' },
+      { path: '/m/cash', icon: '💵', label: 'Cash Drawer', id: 'ql-cash' },
+      { path: '/m/expenses', icon: '💸', label: 'Expenses', id: 'ql-expenses' },
+      { path: '/m/income', icon: '💰', label: 'Income', admin: true },
+      { path: '/m/reports', icon: '📈', label: 'Reports', admin: true },
+      { group: 'System' },
+      { path: '/m/settings', icon: '⚙️', label: 'Settings', admin: true },
+      { path: '/m/users', icon: '👤', label: 'Users', admin: true },
+    ];
+
+    // Built once: load() runs every minute, and rebuilding would throw away the
+    // badges the show*() functions hang on these links.
+    let navBuilt = false;
+    function renderNav() {
+      if (navBuilt || !currentUser) return;
+      navBuilt = true;
+      const isAdmin = currentUser.role === 'admin';
+      // A group heading with nothing visible under it (a cashier's Inventory
+      // and System) is dropped, as the desktop drops an empty divider.
+      const groups = [];
+      for (const item of NAV) {
+        if (item.group) groups.push({ name: item.group, links: [] });
+        else if (!item.admin || isAdmin) groups[groups.length - 1].links.push(item);
+      }
+      $('nav-links').innerHTML = groups.filter(g => g.links.length).map(g => `
+        <div class="nav-group">${escapeHtml(g.name)}</div>
+        <div class="quick-links">${g.links.map(l =>
+          `<a class="quick-link" href="${l.path}"${l.id ? ` id="${l.id}"` : ''}><span class="qi">${l.icon}</span>${escapeHtml(l.label)}</a>`).join('')}</div>`).join('');
+    }
+
+    // Pending expenses are the owner's approval queue, so — as on the desktop
+    // menu — only an admin gets the red count on the Expenses link. The list on
+    // this page already holds every pending expense, so no extra request.
+    function showExpensesPending(items) {
+      const link = $('ql-expenses');
+      if (!link || currentUser.role !== 'admin') return;
+      const count = (items || []).length;
+      let b = $('ql-expenses-badge');
+      if (!b) {
+        b = document.createElement('span');
+        b.id = 'ql-expenses-badge';
+        b.style.cssText = 'display:none;margin-left:6px;background:var(--red);color:white;border-radius:999px;padding:1px 7px;font-size:0.75rem;font-weight:800;';
+        link.appendChild(b);
+      }
+      b.textContent = count || '';
+      b.style.display = count ? 'inline-block' : 'none';
+    }
+
+    // Same as logout() in app.js: end the session on the server, then go to the
+    // login page whatever the answer — a failed request must not leave the
+    // phone looking logged in.
+    async function logout(btn) {
+      btn.disabled = true;
+      btn.textContent = 'Logging out…';
+      try { await fetch('/api/auth/logout', { method: 'POST' }); } catch {}
+      window.location.href = '/login';
+    }
+
+    // ===== What only the desktop dashboard endpoint has =====
+    // Product and customer counts and the last ten bills come from
+    // /api/dashboard/stats, which already applies the same money rule per field.
+    // Never fatal: the rest of the page is filled from /api/mobile/dashboard.
+    async function loadDesktopStats() {
+      let s;
+      try { s = await api('/api/dashboard/stats'); } catch {
+        if ($('recent-bills').querySelector('.empty')) $('recent-bills').innerHTML = '<div class="empty">Could not load recent bills</div>';
+        return;
+      }
+      $('count-tiles').style.display = 'grid';
+      $('stat-products').textContent = s.total_products ?? '-';
+      $('stat-customers').textContent = s.total_customers ?? '-';
+      renderRecentBills(s.recent_bills || []);
+    }
+
+    function renderRecentBills(bills) {
+      if (!bills.length) { $('recent-bills').innerHTML = '<div class="empty">No bills today yet</div>'; return; }
+      $('recent-bills').innerHTML = bills.map(b => `
+        <div class="bill-row">
+          <div class="bill-main">
+            <div class="bill-token">#${String(b.token_number).padStart(3, '0')}</div>
+            <div class="bill-cust">${escapeHtml(b.customer_name || '-')}</div>
+          </div>
+          <div class="bill-right">
+            <div class="bill-amt">${fmt(b.total)}</div>
+            <div class="bill-meta"><span class="badge info">${escapeHtml(payLabel(b.payment_method))}</span> ${escapeHtml(formatTime(b.created_at))}</div>
+          </div>
+        </div>`).join('');
     }
 
     // Pre-orders due today plus any already late, as on the desktop menu: red
@@ -198,10 +335,17 @@
       // it). by_payment is money RECEIVED today by method: a deposit counts on
       // the day and by the method it was paid, a refund on the day it went back,
       // so it need not add up to sales.
-      const recv = Array.isArray(t.by_payment) && t.by_payment.length
-        ? `<div class="stats-recv"><div class="label">Money received by method</div>${t.by_payment.map(p =>
-            `<div class="row"><span>${escapeHtml(payLabel(p.payment_method))}</span><strong>${fmt(p.total)}</strong></div>`).join('')}</div>`
+      // Shown even when empty, as on the desktop: "nothing received yet" is an
+      // answer, a missing box is not.
+      const recvRows = Array.isArray(t.by_payment) && t.by_payment.length
+        ? t.by_payment.map(p =>
+            `<div class="row"><span>${escapeHtml(payLabel(p.payment_method))}</span><strong>${fmt(p.total)}</strong></div>`).join('')
+        : '<div class="row"><span>Nothing received yet today</span></div>';
+      const recv = Array.isArray(t.by_payment)
+        ? `<div class="stats-recv"><div class="label">Money received by method</div>
+            <div class="note">Deposits the day they are paid, refunds the day they go back — need not add up to sales.</div>${recvRows}</div>`
         : '';
+      const neg = v => (Number(v) < 0 ? ' neg' : '');
       $('stats-hero').innerHTML = `
         <div class="label">Today's net sales</div>
         <div class="big">${fmt(t.sales)}</div>
@@ -209,8 +353,9 @@
         ${t.gross_sales !== undefined ? `<div class="sub">Gross ${fmt(t.gross_sales)} · Refunds −${fmt(t.refunds || 0)}</div>` : ''}
         <div class="stats-row">
           <div class="mini"><div class="label">Cost</div><div class="val">${fmt(t.cost)}</div></div>
-          <div class="mini"><div class="label">Profit</div><div class="val">${fmt(t.profit)}</div></div>
+          <div class="mini${neg(t.profit)}"><div class="label">Gross profit</div><div class="val">${fmt(t.profit)}</div></div>
           <div class="mini"><div class="label">Expenses</div><div class="val">${fmt(t.expenses_approved)}</div></div>
+          <div class="mini${neg(t.net)}"><div class="label">Net profit</div><div class="val">${fmt(t.net)}</div></div>
           <div class="mini"><div class="label">Margin</div><div class="val">${t.sales > 0 ? Math.round(t.profit / t.sales * 100) : 0}%</div></div>
         </div>
         ${recv}`;
@@ -294,7 +439,7 @@
       if (tasks.opening.total > 0) sections.push(renderTaskBar('🌅 Opening', 'opening', tasks.opening));
       if (tasks.closing.total > 0) sections.push(renderTaskBar('🌙 Closing', 'closing', tasks.closing));
       $('task-section').innerHTML = sections.length
-        ? sections.join('') + '<a href="/tasks" style="font-size:0.8rem;color:var(--pink);display:block;margin-top:8px;">Open full list →</a>'
+        ? sections.join('') + '<a href="/m/tasks" style="font-size:0.85rem;color:var(--pink);display:block;margin-top:4px;padding:12px 0;">Open full list →</a>'
         : '<div class="empty">No tasks set up</div>';
     }
     function renderTaskBar(label, cls, s) {
@@ -344,8 +489,10 @@
       return parseFloat(s.quantity) <= 0;
     }
     function countOf(n, fallback) { return typeof n === 'number' && isFinite(n) ? n : fallback; }
+    // "see Stock" only for an admin: a cashier has no Stock link to go to.
     function moreNote(total, shown) {
-      return total > shown ? `<div class="stock-more">+ ${total - shown} more — see Stock</div>` : '';
+      const where = currentUser && currentUser.role === 'admin' ? ' — see Stock' : '';
+      return total > shown ? `<div class="stock-more">+ ${total - shown} more${where}</div>` : '';
     }
 
     function stockRow(s, past) {
@@ -354,14 +501,21 @@
         ? '<span class="badge muted">Out</span>'
         : (out ? '<span class="badge danger">Out</span>' : '<span class="badge warning">Low</span>');
       // An ingredient can be named just like a cake — always say which it is.
-      const sub = [s.kind === 'product' ? 'Product' : 'Ingredient'];
+      const sub = [s.kind === 'product' ? 'Product' : 'Ingredient', s.category_name || '-'];
       if (out) sub.push(sinceLabel(s.since));
+      // sinceLabel() stops counting at a week ("out since 21 Sep"); the desktop
+      // still says how long ago that was, and so does this.
+      if (past) {
+        const on = parseBizDate(s.since), today = parseBizDate(todayISO());
+        const days = on && today ? Math.round((today.ms - on.ms) / 86400000) : null;
+        if (days !== null && days >= 7) sub.push(`${days} days ago`);
+      }
       return `<div class="stock-item${out ? ' out' : ''}">
           <span class="stock-main">
             <span class="stock-name">${escapeHtml(s.name)} ${badge}</span>
             <span class="stock-sub">${sub.map(escapeHtml).join(' · ')}</span>
           </span>
-          <span class="stock-qty${past ? ' past' : (out ? '' : ' low')}">${escapeHtml(s.quantity)} ${escapeHtml(s.unit || '')}<span class="stock-min"> / min ${escapeHtml(s.reorder_level)}</span></span>
+          <span class="stock-qty${past ? ' past' : (out ? '' : ' low')}">${escapeHtml(s.quantity)} ${escapeHtml(s.unit || '')}<span class="stock-min"> / min ${escapeHtml(s.reorder_level)} ${escapeHtml(s.unit || '')}</span></span>
         </div>`;
     }
 
@@ -375,6 +529,9 @@
 
       oosEarlier = data.out_of_stock_earlier || [];
       oosEarlierTotal = countOf(data.out_of_stock_earlier_count, oosEarlier.length);
+      // The desktop's "Needs Attention Now" tile, with its "+N out of stock earlier" note.
+      $('stat-lowstock').textContent = nowTotal;
+      $('stat-out-earlier').textContent = oosEarlierTotal > 0 ? `+${oosEarlierTotal} out of stock earlier` : '';
       // Hidden outright when empty — nothing ran out earlier, nothing to say.
       if (!oosEarlier.length) {
         $('card-oos-earlier').style.display = 'none';

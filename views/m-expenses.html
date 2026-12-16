@@ -7,6 +7,16 @@
   <title>KUKI · Expenses</title>
   <link rel="icon" href="/public/img/kuki_logo.png">
   <link rel="stylesheet" href="/public/css/mobile.css">
+  <style>
+    .filters select, .filters input { min-height: 44px; }
+    /* Three controls on one 360px row cut the dates off; status gets its own row. */
+    .filters select { flex-basis: 100%; }
+    .list-item .btn-sm { min-height: 44px; }
+    /* Pending rows stand out as on the desktop table: they are the admin's queue. */
+    .list-item.pending { background: #fffbeb; box-shadow: inset 3px 0 0 var(--amber); }
+    .head-actions { display: flex; gap: 8px; margin-bottom: 10px; }
+    .head-actions .btn { min-height: 44px; }
+  </style>
 </head>
 <body>
   <div class="topbar">
@@ -30,11 +40,15 @@
       <div class="label">Total approved (filter range)</div>
       <div class="val" id="total-amount">…</div>
     </div>
+    <!-- Adding categories is admin-only on the desktop and in the API. -->
+    <div class="head-actions" id="admin-actions" style="display:none;">
+      <button class="btn btn-outline btn-sm" onclick="openAddCategory()">+ Category</button>
+    </div>
   </div>
 
   <div id="expenses-list"><div class="empty">Loading…</div></div>
 
-  <button class="fab" onclick="openAdd()">+</button>
+  <button class="fab" onclick="openAdd()" aria-label="Add expense">+</button>
 
   <!-- Add sheet -->
   <div class="sheet" id="add-sheet" onclick="if(event.target===this)closeSheet('add-sheet')">
@@ -72,9 +86,44 @@
     </div>
   </div>
 
+  <!-- Add category sheet (admin) -->
+  <div class="sheet" id="cat-sheet" onclick="if(event.target===this)closeSheet('cat-sheet')">
+    <div class="sheet-inner">
+      <div class="sheet-handle"></div>
+      <h3>Add category</h3>
+      <div class="field">
+        <label>Category name</label>
+        <input type="text" id="new-exp-cat" placeholder="Category name">
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-outline" onclick="closeSheet('cat-sheet')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveExpCategory(this)">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reject sheet (admin): the desktop asks with prompt(); a sheet is easier to type into on a phone. -->
+  <div class="sheet" id="reject-sheet" onclick="if(event.target===this)closeSheet('reject-sheet')">
+    <div class="sheet-inner">
+      <div class="sheet-handle"></div>
+      <h3>Reject expense</h3>
+      <div class="list-meta" id="reject-summary" style="margin:-6px 0 12px;"></div>
+      <input type="hidden" id="reject-id">
+      <div class="field">
+        <label>Reason for rejection (optional)</label>
+        <textarea id="reject-reason" rows="2"></textarea>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-outline" onclick="closeSheet('reject-sheet')">Cancel</button>
+        <button class="btn btn-danger" onclick="confirmReject(this)">Reject</button>
+      </div>
+    </div>
+  </div>
+
   <script src="/public/js/mobile.js"></script>
   <script>
     let allCats = [];
+    let lastItems = [];
 
     async function load() {
       await bootMobile();
@@ -82,12 +131,17 @@
       $('filter-start').value = today.substring(0, 8) + '01';
       $('filter-end').value = today;
       $('ex-date').value = today;
+      if (currentUser?.role === 'admin') $('admin-actions').style.display = 'flex';
       $('filter-status').addEventListener('change', loadExpenses);
       $('filter-start').addEventListener('change', loadExpenses);
       $('filter-end').addEventListener('change', loadExpenses);
       allCats = await api('/api/expenses/categories');
-      $('ex-cat').innerHTML = allCats.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+      renderCatOptions();
       loadExpenses();
+    }
+
+    function renderCatOptions() {
+      $('ex-cat').innerHTML = allCats.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
     }
 
     async function loadExpenses() {
@@ -97,31 +151,41 @@
         if ($('filter-end').value) p.set('end_date', $('filter-end').value);
         if ($('filter-status').value) p.set('status', $('filter-status').value);
         const items = await api(`/api/expenses?${p}`);
+        lastItems = items;
+        // Only approved money counts: pending and rejected claims are not spent yet.
         const approvedTotal = items.filter(x => x.status === 'approved').reduce((s, e) => s + e.amount, 0);
         $('total-amount').textContent = fmt(approvedTotal);
         renderList(items);
       } catch (err) { toast(err.message, 'error'); }
     }
 
+    function sourceLabel(s) {
+      return s === 'upi' ? 'LankaQR' : (s || 'cash').toUpperCase();
+    }
+
     function renderList(items) {
-      if (!items.length) { $('expenses-list').innerHTML = '<div class="empty">No expenses</div>'; return; }
+      if (!items.length) { $('expenses-list').innerHTML = '<div class="empty">No expenses found</div>'; return; }
       const isAdmin = currentUser?.role === 'admin';
       $('expenses-list').innerHTML = items.map(e => {
         const cls = e.status === 'approved' ? 'success' : e.status === 'pending' ? 'warning' : 'danger';
-        return `<div class="list-item">
+        const actions = [];
+        if (isAdmin && e.status === 'pending') {
+          actions.push(`<button class="btn btn-success btn-sm" onclick="approve(this, ${e.id})">Approve</button>`);
+          actions.push(`<button class="btn btn-danger btn-sm" onclick="reject(${e.id})">Reject</button>`);
+        }
+        // Delete is admin-only and open for any status, as on the desktop.
+        if (isAdmin) actions.push(`<button class="btn btn-outline btn-sm" onclick="deleteExpense(this, ${e.id})">Delete</button>`);
+        return `<div class="list-item${e.status === 'pending' ? ' pending' : ''}">
           <div class="list-head">
             <span class="list-title">${escapeHtml(e.description || e.category_name || 'Expense')}</span>
             <span class="list-amount">${fmt(e.amount)}</span>
           </div>
           <div class="list-head" style="margin-top:4px;">
-            <span class="list-meta">${escapeHtml(e.category_name || '-')} · ${e.payment_source === 'upi' ? 'LankaQR' : (e.payment_source || 'cash').toUpperCase()} · ${formatDate(e.expense_date)}</span>
-            <span class="badge ${cls}">${e.status}</span>
+            <span class="list-meta">${escapeHtml(e.category_name || '-')} · ${escapeHtml(sourceLabel(e.payment_source))} · ${formatDate(e.expense_date)}</span>
+            <span class="badge ${cls}">${escapeHtml(e.status)}</span>
           </div>
-          <div class="list-meta">by ${escapeHtml(e.user_name || '-')}${e.approver_name && e.status !== 'pending' ? ` · ${e.status} by ${escapeHtml(e.approver_name)}` : ''}${e.rejected_reason ? ` · "${escapeHtml(e.rejected_reason)}"` : ''}</div>
-          ${isAdmin && e.status === 'pending' ? `<div class="btn-row" style="margin-top:8px;">
-            <button class="btn btn-success btn-sm" onclick="approve(this, ${e.id})">Approve</button>
-            <button class="btn btn-danger btn-sm" onclick="reject(this, ${e.id})">Reject</button>
-          </div>` : ''}
+          <div class="list-meta">by ${escapeHtml(e.user_name || '-')}${e.approver_name && e.status !== 'pending' ? ` · ${escapeHtml(e.status)} by ${escapeHtml(e.approver_name)}` : ''}${e.rejected_reason ? ` · "${escapeHtml(e.rejected_reason)}"` : ''}</div>
+          ${actions.length ? `<div class="btn-row" style="margin-top:8px;">${actions.join('')}</div>` : ''}
         </div>`;
       }).join('');
     }
@@ -138,7 +202,9 @@
       const desc = $('ex-desc').value.trim();
       const amt = parseFloat($('ex-amt').value);
       if (!amt || amt <= 0) { toast('Enter an amount', 'error'); return; }
-      if (currentUser.role !== 'admin' && !desc) { toast('Description required', 'error'); return; }
+      // A cashier's expense goes to an admin for approval, and the note is what
+      // the admin decides on, so it is required for them (admins auto-approve).
+      if (currentUser.role !== 'admin' && !desc) { toast('Please enter a description/note', 'error'); return; }
       await withBusy(btn, async () => {
         const res = await api('/api/expenses', { method: 'POST', body: {
           category_id: parseInt($('ex-cat').value),
@@ -148,26 +214,68 @@
           payment_source: $('ex-source').value,
         }});
         closeSheet('add-sheet');
-        toast(res.status === 'pending' ? 'Submitted for approval' : 'Saved');
-        loadExpenses();
+        toast(res.status === 'pending' ? 'Submitted for admin approval' : 'Expense added!');
+        await loadExpenses();
       }, 'Saving…');
     }
 
     async function approve(btn, id) {
       await withBusy(btn, async () => {
         await api(`/api/expenses/${id}/approve`, { method: 'POST', body: {} });
-        toast('Approved');
-        loadExpenses();
+        toast('Expense approved');
+        await loadExpenses();
       }, 'Approving…');
     }
-    async function reject(btn, id) {
-      const reason = prompt('Reason:');
-      if (reason === null) return;
+
+    function reject(id) {
+      const e = lastItems.find(x => x.id === id);
+      $('reject-id').value = id;
+      $('reject-reason').value = '';
+      $('reject-summary').textContent = e
+        ? `${e.description || e.category_name || 'Expense'} · ${fmt(e.amount)} · by ${e.user_name || '-'}`
+        : '';
+      openSheet('reject-sheet');
+    }
+
+    // The reason is optional: the server records "No reason given" for a blank one.
+    async function confirmReject(btn) {
+      const id = $('reject-id').value;
+      if (!id) return;
       await withBusy(btn, async () => {
-        await api(`/api/expenses/${id}/reject`, { method: 'POST', body: { reason: reason.trim() } });
-        toast('Rejected');
-        loadExpenses();
+        await api(`/api/expenses/${id}/reject`, { method: 'POST', body: { reason: $('reject-reason').value.trim() } });
+        closeSheet('reject-sheet');
+        toast('Expense rejected');
+        await loadExpenses();
       }, 'Rejecting…');
+    }
+
+    // Deleting a cash expense puts its money back into what the drawer should
+    // hold; the server refuses while the drawer is being handed over, and
+    // withBusy shows that refusal as a toast.
+    async function deleteExpense(btn, id) {
+      if (!confirm('Delete this expense?')) return;
+      await withBusy(btn, async () => {
+        await api(`/api/expenses/${id}`, { method: 'DELETE' });
+        toast('Expense deleted');
+        await loadExpenses();
+      }, 'Deleting…');
+    }
+
+    function openAddCategory() {
+      $('new-exp-cat').value = '';
+      openSheet('cat-sheet');
+    }
+
+    async function saveExpCategory(btn) {
+      const name = $('new-exp-cat').value.trim();
+      if (!name) { toast('Enter a category name', 'error'); return; }
+      await withBusy(btn, async () => {
+        await api('/api/expenses/categories', { method: 'POST', body: { name } });
+        allCats = await api('/api/expenses/categories');
+        renderCatOptions();
+        closeSheet('cat-sheet');
+        toast('Category added!');
+      }, 'Saving…');
     }
 
     load();

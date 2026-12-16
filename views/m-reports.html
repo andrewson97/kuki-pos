@@ -7,6 +7,66 @@
   <title>KUKI · Reports</title>
   <link rel="icon" href="/public/img/kuki_logo.png">
   <link rel="stylesheet" href="/public/css/mobile.css">
+  <style>
+    /* Five report types do not fit side by side at 360px, so the tab strip
+       scrolls sideways instead of wrapping into a second row. */
+    .tabs {
+      display: flex; gap: 6px; overflow-x: auto;
+      padding: 10px 14px; background: white;
+      border-bottom: 1px solid var(--line);
+      scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tabs .btn { width: auto; flex: 1 0 auto; min-height: 44px; padding: 8px 12px; }
+    .filters .btn, .filters select, .filters input { min-height: 44px; }
+    .filters .btn-inline { width: auto; flex: 0 0 auto; padding: 8px 18px; }
+    .filters .btn-half { flex: 1 1 calc(50% - 3px); }
+    .filters .date-label {
+      flex: 1; min-width: 0;
+      font-size: 0.7rem; color: var(--ink-soft);
+      text-transform: uppercase; letter-spacing: 0.06em;
+    }
+    .filters .date-label input { width: 100%; margin-top: 3px; }
+    /* A seven-figure month does not fit a half-width tile at 1.3rem. The tiles
+       sit on a white card, so their own padding only cost width. */
+    .card .stat-grid { gap: 8px 12px; }
+    .card .stat-tile { padding: 8px 0; }
+    .stat-tile .val { font-size: 1.05rem; }
+    .stat-tile .sub { font-size: 0.72rem; color: var(--ink-soft); margin-top: 2px; }
+    .meta { font-size: 0.82rem; color: var(--ink-soft); }
+    .note { font-size: 0.75rem; color: var(--ink-soft); margin: -4px 0 6px; }
+    .line-row {
+      display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+      padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 0.9rem;
+    }
+    .line-row .amt { white-space: nowrap; font-weight: 700; }
+    .line-row .sub { display: block; color: var(--ink-soft); font-size: 0.75rem; }
+    .line-total { border-bottom: none; border-top: 2px solid var(--line); font-weight: 700; }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .prod-filter {
+      width: 100%; min-height: 44px; margin-bottom: 6px;
+      padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px;
+    }
+    .prod-filter:focus { outline: none; border-color: var(--pink); }
+    /* Bar rows stand in for the desktop's Chart.js charts: the same numbers,
+       readable at phone width without pinch-zooming a canvas. */
+    .bar-row {
+      display: grid; grid-template-columns: 50px 1fr auto;
+      align-items: center; gap: 8px; padding: 5px 0; font-size: 0.82rem;
+    }
+    .bar-track { height: 14px; background: #f3f4f6; border-radius: 4px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--pink); border-radius: 4px; }
+    .bar-fill.neg { background: var(--red); }
+    .share-row { padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 0.88rem; }
+    .share-row:last-child { border-bottom: none; }
+    .share-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+    .share-head .amt { white-space: nowrap; font-weight: 700; }
+    .share-row .bar-track { height: 8px; margin-top: 5px; }
+    .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+    .stock-low { background: #fef2f2; }
+    .stock-low:active { background: #fee2e2; }
+  </style>
 </head>
 <body>
   <div class="topbar">
@@ -15,91 +75,164 @@
     <a href="/reports?desktop=1" class="right">Desktop</a>
   </div>
 
-  <div class="filters" style="gap:6px;">
-    <button class="btn btn-primary btn-sm" id="mode-day-btn" onclick="setMode('day')">Day</button>
-    <button class="btn btn-outline btn-sm" id="mode-range-btn" onclick="setMode('range')">Range</button>
+  <div class="tabs">
+    <button class="btn btn-sm btn-primary" data-tab="day" onclick="setMode('day')">Day</button>
+    <button class="btn btn-sm btn-outline" data-tab="month" onclick="setMode('month')">Month</button>
+    <button class="btn btn-sm btn-outline" data-tab="range" onclick="setMode('range')">Range</button>
+    <button class="btn btn-sm btn-outline" data-tab="top" onclick="setMode('top')">Top</button>
+    <button class="btn btn-sm btn-outline" data-tab="stock" onclick="setMode('stock')">Stock</button>
   </div>
 
   <div id="day-controls">
     <div class="filters" style="gap:6px;">
-      <button class="btn btn-outline btn-sm" data-range="today" onclick="quickRange('today')">Today</button>
-      <button class="btn btn-outline btn-sm" data-range="yesterday" onclick="quickRange('yesterday')">Yesterday</button>
+      <button class="btn btn-outline btn-sm btn-half" onclick="quickRange('today')">Today</button>
+      <button class="btn btn-outline btn-sm btn-half" onclick="quickRange('yesterday')">Yesterday</button>
     </div>
     <div class="filters">
       <input type="date" id="filter-date">
-      <button class="btn btn-primary btn-sm" onclick="loadReport()">Load</button>
+      <button class="btn btn-primary btn-sm btn-inline" onclick="loadReport()">Load</button>
+    </div>
+  </div>
+
+  <div id="month-controls" style="display:none;">
+    <div class="filters">
+      <select id="report-month"></select>
+      <select id="report-year"></select>
+      <button class="btn btn-primary btn-sm btn-inline" onclick="loadMonthly()">Load</button>
     </div>
   </div>
 
   <div id="range-controls" style="display:none;">
     <div class="filters" style="gap:6px;">
-      <button class="btn btn-outline btn-sm" style="flex:1 1 calc(50% - 3px);" onclick="rangePreset('7d')">Last 7 days</button>
-      <button class="btn btn-outline btn-sm" style="flex:1 1 calc(50% - 3px);" onclick="rangePreset('30d')">Last 30 days</button>
-      <button class="btn btn-outline btn-sm" style="flex:1 1 calc(50% - 3px);" onclick="rangePreset('month')">This month</button>
-      <button class="btn btn-outline btn-sm" style="flex:1 1 calc(50% - 3px);" onclick="rangePreset('lastmonth')">Last month</button>
+      <button class="btn btn-outline btn-sm btn-half" onclick="rangePreset('7d')">Last 7 days</button>
+      <button class="btn btn-outline btn-sm btn-half" onclick="rangePreset('30d')">Last 30 days</button>
+      <button class="btn btn-outline btn-sm btn-half" onclick="rangePreset('month')">This month</button>
+      <button class="btn btn-outline btn-sm btn-half" onclick="rangePreset('lastmonth')">Last month</button>
     </div>
     <div class="filters" style="gap:8px;">
-      <label style="flex:1;min-width:0;font-size:0.7rem;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.06em;">From
-        <input type="date" id="start-date" style="width:100%;margin-top:3px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:white;">
-      </label>
-      <label style="flex:1;min-width:0;font-size:0.7rem;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.06em;">To
-        <input type="date" id="end-date" style="width:100%;margin-top:3px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:white;">
-      </label>
+      <label class="date-label">From <input type="date" id="start-date"></label>
+      <label class="date-label">To <input type="date" id="end-date"></label>
     </div>
     <div class="filters">
       <button class="btn btn-primary btn-sm" onclick="loadRange()">Load</button>
     </div>
   </div>
 
+  <div id="top-controls" style="display:none;">
+    <div class="filters">
+      <select id="top-period" onchange="loadTopProducts()">
+        <option value="7">Last 7 days</option>
+        <option value="30" selected>Last 30 days</option>
+        <option value="90">Last 90 days</option>
+      </select>
+      <button class="btn btn-primary btn-sm btn-inline" onclick="loadTopProducts()">Load</button>
+    </div>
+  </div>
+
   <div class="container">
-    <div class="card">
-      <h2 id="report-title">Daily Summary</h2>
-      <div id="range-meta" style="display:none;font-size:0.82rem;color:var(--ink-soft);"></div>
-      <div id="range-empty" class="empty" style="display:none;">No sales or refunds in this range</div>
-      <div class="stat-grid">
-        <div class="stat-tile"><div class="label">Net sales</div><div class="val" id="r-sales">…</div><div id="r-gross-sales" style="font-size:0.72rem;color:var(--ink-soft);margin-top:2px;"></div></div>
-        <div class="stat-tile"><div class="label">Refunds</div><div class="val red" id="r-refunds">…</div></div>
-        <div class="stat-tile"><div class="label">Bills</div><div class="val" id="r-bills">…</div></div>
-        <div class="stat-tile"><div class="label">Cost of goods</div><div class="val" id="r-cost">…</div></div>
-        <div class="stat-tile"><div class="label">Gross profit</div><div class="val green" id="r-gross">…</div></div>
-        <div class="stat-tile"><div class="label">Expenses</div><div class="val red" id="r-exp">…</div></div>
-        <div class="stat-tile" id="tile-other" style="display:none;"><div class="label">Other income</div><div class="val green" id="r-other">…</div></div>
-        <div class="stat-tile"><div class="label">Net profit</div><div class="val" id="r-net">…</div></div>
-        <div class="stat-tile"><div class="label">Disposal loss</div><div class="val red" id="r-disposal">…</div></div>
+    <!-- Day, Monthly P&L and Range share one layout; each mode shows the parts it has data for. -->
+    <div id="report-view">
+      <div class="card">
+        <h2 id="report-title">Daily Summary</h2>
+        <div id="range-meta" class="meta" style="display:none;"></div>
+        <div id="range-empty" class="empty" style="display:none;">No sales or refunds in this range</div>
+        <div class="stat-grid">
+          <div class="stat-tile"><div class="label">Net sales</div><div class="val" id="r-sales">…</div><div class="sub" id="r-gross-sales"></div></div>
+          <div class="stat-tile"><div class="label">Refunds</div><div class="val red" id="r-refunds">…</div></div>
+          <div class="stat-tile"><div class="label">Bills</div><div class="val" id="r-bills">…</div></div>
+          <div class="stat-tile"><div class="label">Cost of goods</div><div class="val" id="r-cost">…</div></div>
+          <div class="stat-tile"><div class="label">Gross profit</div><div class="val green" id="r-gross">…</div></div>
+          <div class="stat-tile"><div class="label">Expenses</div><div class="val red" id="r-exp">…</div></div>
+          <div class="stat-tile" id="tile-other" style="display:none;"><div class="label">Other income</div><div class="val green" id="r-other">…</div></div>
+          <div class="stat-tile"><div class="label">Net profit</div><div class="val" id="r-net">…</div><div class="sub" id="r-net-note" style="display:none;"></div></div>
+          <div class="stat-tile"><div class="label">Disposal loss</div><div class="val red" id="r-disposal">…</div></div>
+        </div>
+      </div>
+
+      <div class="card" id="disposals-card" style="display:none;">
+        <h2>Disposals today</h2>
+        <div id="r-disposals"></div>
+      </div>
+
+      <!-- Hidden when a range has no sales or refunds, as on the desktop. -->
+      <div id="report-results">
+        <div class="card" id="chart-card" style="display:none;">
+          <h2>Net sales by day</h2>
+          <div class="note">Net of refunds handed back that day, so a refund-only day shows in red.</div>
+          <div id="r-chart"></div>
+        </div>
+
+        <div class="card" id="expcats-card" style="display:none;">
+          <h2>Expenses by category</h2>
+          <div id="r-exp-cats"></div>
+        </div>
+
+        <div class="card">
+          <h2>Money received by method</h2>
+          <div class="note">Deposits on the day they were paid, refunds on the day they were given back — need not add up to sales.</div>
+          <div id="r-payment"><div class="empty">Loading…</div></div>
+        </div>
+
+        <div class="card">
+          <h2>Products sold<span id="rp-count"></span></h2>
+          <input type="text" class="prod-filter" id="rp-filter" placeholder="Filter by product name…" oninput="drawProducts('rp')" style="display:none;">
+          <div id="rp-rows"><div class="empty">Loading…</div></div>
+          <div id="rp-summary" style="display:none;padding-top:10px;"></div>
+          <div id="rp-recon" style="display:none;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);"></div>
+          <button class="btn btn-outline btn-sm" id="rp-toggle" style="display:none;margin-top:12px;min-height:44px;" onclick="toggleProducts('rp')"></button>
+        </div>
       </div>
     </div>
 
-    <div class="card" id="disposals-card" style="display:none;">
-      <h2>Disposals today</h2>
-      <div id="r-disposals"></div>
+    <div id="top-view" style="display:none;">
+      <div class="card">
+        <h2>Top 8 by revenue</h2>
+        <div id="tp-chart"><div class="empty">Loading…</div></div>
+      </div>
+      <div class="card">
+        <h2>Products sold<span id="tp-count"></span></h2>
+        <input type="text" class="prod-filter" id="tp-filter" placeholder="Filter by product name…" oninput="drawProducts('tp')" style="display:none;">
+        <div id="tp-rows"><div class="empty">Loading…</div></div>
+        <div id="tp-summary" style="display:none;padding-top:10px;"></div>
+        <div id="tp-recon" style="display:none;"></div>
+        <button class="btn btn-outline btn-sm" id="tp-toggle" style="display:none;margin-top:12px;min-height:44px;" onclick="toggleProducts('tp')"></button>
+      </div>
     </div>
 
-    <div class="card">
-      <h2>Money received by method</h2>
-      <div style="font-size:0.75rem;color:var(--ink-soft);margin:-4px 0 6px;">Deposits on the day they were paid, refunds on the day they were given back — need not add up to sales.</div>
-      <div id="r-payment"><div class="empty">Loading…</div></div>
-    </div>
-
-    <div class="card">
-      <h2>Products sold<span id="products-count"></span></h2>
-      <div id="r-top"><div class="empty">Loading…</div></div>
-      <div id="r-top-summary" style="display:none;justify-content:space-between;align-items:baseline;gap:8px;padding-top:10px;"></div>
-      <div id="r-top-recon" style="display:none;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);"></div>
-      <button class="btn btn-outline btn-sm" id="r-top-toggle" style="display:none;margin-top:12px;" onclick="toggleTop()"></button>
+    <div id="stock-view" style="display:none;">
+      <div class="card" style="padding:0;overflow:hidden;">
+        <div style="padding:14px 14px 4px;"><h2 style="margin:0;">Stock summary<span id="stock-count"></span></h2></div>
+        <div id="stock-list"><div class="empty">Loading…</div></div>
+      </div>
     </div>
   </div>
 
   <script src="/public/js/mobile.js"></script>
   <script>
     const TOP_VISIBLE = 15;
+    const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    // Same palette, in the same order, as the desktop's top-products doughnut.
+    const SHARE_COLORS = ['#e83e8c','#007bff','#28a745','#ffc107','#dc3545','#6f42c1','#17a2b8','#fd7e14','#adb5bd'];
     let reportMode = 'day';
-    let topProducts = [];
-    let topRecon = null;
-    let topExpanded = false;
+    // Products-list state, keyed by list prefix: rp (day/month/range) and tp (top products)
+    const productTables = {};
+    // Tabs share one view, so a slow answer for the tab just left must not paint
+    // over the one just opened. Each load takes a ticket; only the latest renders.
+    let loadSeq = 0;
 
     async function load() {
       await bootMobile();
       $('filter-date').value = todayISO();
+      // Month/year pickers as on the desktop: two years back to one ahead, on
+      // the current calendar month.
+      const now = new Date();
+      $('report-month').innerHTML = MONTHS.map((m, i) =>
+        `<option value="${String(i + 1).padStart(2, '0')}"${i === now.getMonth() ? ' selected' : ''}>${m}</option>`).join('');
+      const y = now.getFullYear();
+      let years = '';
+      for (let yr = y - 2; yr <= y + 1; yr++) years += `<option value="${yr}"${yr === y ? ' selected' : ''}>${yr}</option>`;
+      $('report-year').innerHTML = years;
       loadReport();
     }
 
@@ -111,21 +244,33 @@
       return dt.toISOString().slice(0, 10);
     }
     function startOfMonth(iso) { return iso.slice(0, 7) + '-01'; }
+    function shortDay(iso) {
+      const p = String(iso).split('-');
+      return p.length === 3 ? `${parseInt(p[2], 10)} ${MONTHS_SHORT[parseInt(p[1], 10) - 1]}` : String(iso);
+    }
 
     /* ---------- mode switch ---------- */
     function setMode(m) {
       reportMode = m;
-      $('day-controls').style.display = m === 'day' ? 'block' : 'none';
-      $('range-controls').style.display = m === 'range' ? 'block' : 'none';
-      $('mode-day-btn').className = 'btn btn-sm ' + (m === 'day' ? 'btn-primary' : 'btn-outline');
-      $('mode-range-btn').className = 'btn btn-sm ' + (m === 'range' ? 'btn-primary' : 'btn-outline');
+      ['day', 'month', 'range', 'top'].forEach(k => { $(k + '-controls').style.display = k === m ? 'block' : 'none'; });
+      $('report-view').style.display = ['day', 'month', 'range'].includes(m) ? 'block' : 'none';
+      $('top-view').style.display = m === 'top' ? 'block' : 'none';
+      $('stock-view').style.display = m === 'stock' ? 'block' : 'none';
+      document.querySelectorAll('.tabs .btn').forEach(b => {
+        b.className = 'btn btn-sm ' + (b.dataset.tab === m ? 'btn-primary' : 'btn-outline');
+      });
       if (m === 'day') {
         if (!$('filter-date').value) $('filter-date').value = todayISO();
         loadReport();
-      } else if (!$('start-date').value || !$('end-date').value) {
-        rangePreset('7d');
-      } else {
-        loadRange();
+      } else if (m === 'month') {
+        loadMonthly();
+      } else if (m === 'range') {
+        if (!$('start-date').value || !$('end-date').value) rangePreset('7d');
+        else loadRange();
+      } else if (m === 'top') {
+        loadTopProducts();
+      } else if (m === 'stock') {
+        loadStock();
       }
     }
 
@@ -151,15 +296,21 @@
     }
 
     /* ---------- shared renderers ---------- */
+    // Same rounding as the desktop's quantity total: three places, so a 0.25 kg
+    // sale is not shown as 0.3 and integer counts stay bare.
     function qtyFmt(n) {
-      const v = Number(n || 0);
-      return Number.isInteger(v) ? String(v) : v.toFixed(2);
+      return String(Math.round(Number(n || 0) * 1000) / 1000);
     }
 
     // 'upi' is what the database stores; the customer pays with LankaQR.
     function payLabel(m) {
       const v = String(m || '').toLowerCase();
       return v === 'upi' ? 'LankaQR' : v.toUpperCase();
+    }
+
+    function setSigned(id, value) {
+      $(id).textContent = fmt(value);
+      $(id).className = 'val ' + (Number(value) >= 0 ? 'green' : 'red');
     }
 
     // Net sales and the two halves of it. Refunds count on the day the money
@@ -169,96 +320,192 @@
       $('r-sales').textContent = fmt(s.net_sales);
       $('r-gross-sales').textContent = 'Gross ' + fmt(s.total_sales);
       $('r-refunds').textContent = (Number(s.total_refunds) ? '−' : '') + fmt(s.total_refunds) + (s.refund_count ? ` · ${s.refund_count}` : '');
+      $('r-bills').textContent = s.bill_count || 0;
+    }
+
+    // Monthly and Range share the server's P&L: net profit = net sales + other
+    // income - cost of goods - expenses - disposal loss.
+    function renderPnlTiles(r) {
+      renderSalesTiles(r.sales);
+      $('r-cost').textContent = fmt(r.cost_of_goods);
+      setSigned('r-gross', r.gross_profit);
+      $('r-exp').textContent = fmt((r.expenses && r.expenses.total) || 0);
+      $('tile-other').style.display = 'block';
+      $('r-other').textContent = fmt(r.other_income);
+      setSigned('r-net', r.net_profit);
+      $('r-disposal').textContent = fmt(r.disposal_loss || 0) + (r.disposal_count ? ` · ${r.disposal_count}` : '');
+      // Wastage is subtracted from net profit, so say so — otherwise the figure
+      // is simply lower than the arithmetic above it appears to give.
+      if (Number(r.disposal_loss) > 0) {
+        $('r-net-note').textContent = `after ${fmt(r.disposal_loss)} disposal loss`;
+        $('r-net-note').style.display = 'block';
+      } else {
+        $('r-net-note').style.display = 'none';
+      }
     }
 
     // by_payment is money RECEIVED by method, not sales by method: a pre-order
     // deposit counts on the day and by the method it was paid, the balance on
     // collection day, and a refund comes off on the day it was handed back.
     function renderPayment(rows) {
-      const list = rows || [];
+      const list = Array.isArray(rows) ? rows : [];
       if (!list.length) {
         $('r-payment').innerHTML = '<div class="empty">No money received</div>';
         return;
       }
+      const sum = list.reduce((s, p) => s + Number(p.total || 0), 0);
       $('r-payment').innerHTML = list.map(p => {
         const parts = [`${p.count || 0} bill${p.count === 1 ? '' : 's'} ${fmt(p.sales)}`];
         if (Number(p.deposits)) parts.push(`+ deposits ${fmt(p.deposits)}`);
         if (Number(p.refunds)) parts.push(`− refunds ${fmt(p.refunds)}`);
         return `
-        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);">
-          <span>${escapeHtml(payLabel(p.payment_method))}<span style="display:block;color:var(--ink-soft);font-size:0.75rem;">${escapeHtml(parts.join(' '))}</span></span>
-          <strong style="white-space:nowrap;">${fmt(p.total)}</strong>
+        <div class="line-row">
+          <span>${escapeHtml(payLabel(p.payment_method))}<span class="sub">${escapeHtml(parts.join(' '))}</span></span>
+          <span class="amt">${fmt(p.total)}</span>
+        </div>`;
+      }).join('') + `
+        <div class="line-row line-total"><span>Total received</span><span class="amt">${fmt(sum)}</span></div>`;
+    }
+
+    function renderExpenseCats(cats, total) {
+      const list = Array.isArray(cats) ? cats : [];
+      $('r-exp-cats').innerHTML = (list.map(c => `
+        <div class="line-row"><span>${escapeHtml(c.category)}</span><span class="amt">${fmt(c.total)}</span></div>`).join('')
+        || '<div class="empty">No expenses</div>') + `
+        <div class="line-row line-total"><span>Total</span><span class="amt">${fmt(total)}</span></div>`;
+    }
+
+    // The desktop draws this as a chart; here each day is a bar row. Bars scale
+    // to the largest day either side of zero, so a refund-only day reads as red.
+    function renderDailyChart(days) {
+      const list = Array.isArray(days) ? days : [];
+      if (!list.length) { $('r-chart').innerHTML = '<div class="empty">No sales</div>'; return; }
+      const max = Math.max(...list.map(d => Math.abs(Number(d.net_sales) || 0)), 0) || 1;
+      $('r-chart').innerHTML = list.map(d => {
+        const v = Number(d.net_sales) || 0;
+        const w = Math.max(Math.round(Math.abs(v) / max * 100), v ? 2 : 0);
+        return `<div class="bar-row">
+          <span class="meta">${escapeHtml(shortDay(d.bill_date))}</span>
+          <div class="bar-track"><div class="bar-fill${v < 0 ? ' neg' : ''}" style="width:${w}%;"></div></div>
+          <strong class="${v < 0 ? 'neg' : ''}" style="white-space:nowrap;">${fmt(v)}</strong>
         </div>`;
       }).join('');
     }
 
-    /* recon = { discount, tax, totalSales } — bill-level figures the product list cannot show */
-    function renderProducts(rows, recon) {
-      topProducts = rows || [];
-      topRecon = recon || null;
-      topExpanded = false;
-      drawProducts();
+    /* ---------- products sold (filter + totals + reconciliation) ---------- */
+
+    // recon (optional) = { discount, tax, totalSales } taken from the report's bill-level
+    // totals. When supplied, a reconciliation block is drawn under the list showing how
+    // the gross product value (SUM of bill_items.total, i.e. before discount and tax)
+    // turns into GROSS sales (SUM of bills.total for every bill sold, including ones
+    // refunded later). Products are listed by sale day, like gross sales; refunds are a
+    // separate figure on their own day, so they are not part of this reconciliation.
+    // Top Products has no bill totals in its payload, so it passes no recon.
+    function renderProducts(prefix, rows, recon) {
+      const list = (Array.isArray(rows) ? rows : []).map((p, i) => ({ ...p, _rank: i + 1 }));
+      productTables[prefix] = {
+        products: list,
+        showCost: list.some(p => p.total_cost !== undefined && p.total_cost !== null),
+        recon: recon || null,
+        expanded: false,
+      };
+      $(prefix + '-filter').value = '';
+      drawProducts(prefix);
     }
 
-    function toggleTop() {
-      topExpanded = !topExpanded;
-      drawProducts();
+    function toggleProducts(prefix) {
+      const st = productTables[prefix];
+      if (!st) return;
+      st.expanded = !st.expanded;
+      drawProducts(prefix);
     }
 
-    function drawProducts() {
-      const list = topProducts;
-      $('products-count').textContent = list.length ? ` (${list.length})` : '';
+    function drawProducts(prefix) {
+      const st = productTables[prefix];
+      if (!st) return;
+      const list = st.products;
+      const filterEl = $(prefix + '-filter');
+      filterEl.style.display = list.length ? 'block' : 'none';
       if (!list.length) {
-        $('r-top').innerHTML = '<div class="empty">No products sold</div>';
-        $('r-top-summary').style.display = 'none';
-        $('r-top-recon').style.display = 'none';
-        $('r-top-toggle').style.display = 'none';
+        $(prefix + '-count').textContent = '';
+        $(prefix + '-rows').innerHTML = '<div class="empty">No products sold</div>';
+        $(prefix + '-summary').style.display = 'none';
+        $(prefix + '-recon').style.display = 'none';
+        $(prefix + '-toggle').style.display = 'none';
         return;
       }
-      const shown = topExpanded ? list : list.slice(0, TOP_VISIBLE);
-      $('r-top').innerHTML = shown.map((p, i) => `
-        <div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:0.9rem;">
-          <span><strong>${i + 1}.</strong> ${escapeHtml(p.product_name)} <span style="color:var(--ink-soft);">× ${qtyFmt(p.total_qty)}</span></span>
-          <strong style="white-space:nowrap;">${fmt(p.total_revenue)}</strong>
-        </div>`).join('');
+      const q = filterEl.value.trim().toLowerCase();
+      const rows = q ? list.filter(p => String(p.product_name || '').toLowerCase().includes(q)) : list;
+      $(prefix + '-count').textContent = q ? ` (${rows.length} of ${list.length})` : ` (${list.length})`;
 
-      /* Totals always cover the FULL list, never just the rows the toggle happens to show. */
-      let totalQty = 0, totalRev = 0;
-      list.forEach(p => { totalQty += Number(p.total_qty || 0); totalRev += Number(p.total_revenue || 0); });
-      $('r-top-summary').style.display = 'flex';
-      $('r-top-summary').innerHTML = `
-        <span style="min-width:0;font-size:0.85rem;">Gross product value
-          <span style="display:block;color:var(--ink-soft);font-size:0.72rem;">(before discount &amp; tax) · ${qtyFmt(totalQty)} items</span>
-        </span>
-        <strong style="white-space:nowrap;">${fmt(totalRev)}</strong>`;
+      const shown = st.expanded ? rows : rows.slice(0, TOP_VISIBLE);
+      $(prefix + '-rows').innerHTML = shown.map(p => {
+        const rev = Number(p.total_revenue || 0);
+        const cost = Number(p.total_cost || 0);
+        const profit = rev - cost;
+        return `
+        <div class="line-row">
+          <span style="min-width:0;"><strong>${p._rank}.</strong> ${escapeHtml(p.product_name)} <span class="meta">× ${qtyFmt(p.total_qty)}</span>
+            ${st.showCost ? `<span class="sub">Cost ${fmt(cost)} · Profit <span class="${profit >= 0 ? 'pos' : 'neg'}">${fmt(profit)}</span></span>` : ''}
+          </span>
+          <span class="amt">${fmt(rev)}</span>
+        </div>`;
+      }).join('') || '<div class="empty">No matching products</div>';
 
-      drawRecon(totalRev);
+      // Totals follow the filter (as the desktop table footer does) but never
+      // the Show all / Show less toggle, which only saves scrolling.
+      let totQty = 0, totRev = 0, totCost = 0;
+      rows.forEach(p => {
+        totQty += Number(p.total_qty || 0);
+        totRev += Number(p.total_revenue || 0);
+        totCost += Number(p.total_cost || 0);
+      });
+      const totProfit = totRev - totCost;
+      $(prefix + '-summary').style.display = 'block';
+      $(prefix + '-summary').innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
+          <span style="min-width:0;font-size:0.85rem;font-weight:600;">Gross product value
+            <span style="display:block;color:var(--ink-soft);font-size:0.72rem;font-weight:400;">(before discount &amp; tax) · ${qtyFmt(totQty)} items</span>
+          </span>
+          <strong style="white-space:nowrap;">${fmt(totRev)}</strong>
+        </div>
+        ${st.showCost ? `<div class="meta" style="margin-top:2px;">Cost ${fmt(totCost)} · Profit <strong class="${totProfit >= 0 ? 'pos' : 'neg'}">${fmt(totProfit)}</strong></div>` : ''}`;
 
-      if (list.length > TOP_VISIBLE) {
-        $('r-top-toggle').style.display = 'block';
-        $('r-top-toggle').textContent = topExpanded ? 'Show less' : `Show all (${list.length})`;
+      drawRecon(prefix, q !== '');
+
+      if (rows.length > TOP_VISIBLE) {
+        $(prefix + '-toggle').style.display = 'block';
+        $(prefix + '-toggle').textContent = st.expanded ? 'Show less' : `Show all (${rows.length})`;
       } else {
-        $('r-top-toggle').style.display = 'none';
+        $(prefix + '-toggle').style.display = 'none';
       }
     }
 
-    /* Reconciles the product list (subtotal only) with GROSS sales (subtotal - discount + tax).
-       Products are listed by sale day, as gross sales are; refunds are their own figure.
-       Always reflects the full product list — the Show all / Show less toggle never touches it. */
-    function drawRecon(gross) {
-      const box = $('r-top-recon');
-      if (!topRecon) {
+    // Reconciliation between the products list and the gross sales figure.
+    // Always computed over the FULL product list - never the filtered subset, because
+    // reconciling part of the products against whole-period bill totals is meaningless.
+    // While a filter is active the block stays put and says so explicitly.
+    function drawRecon(prefix, filtered) {
+      const st = productTables[prefix];
+      const box = $(prefix + '-recon');
+      if (!st || !st.recon) {
         box.style.display = 'none';
         box.innerHTML = '';
         return;
       }
-      const discount = Number(topRecon.discount || 0);
-      const tax = Number(topRecon.tax || 0);
-      const totalSales = Number(topRecon.totalSales || 0);
-      const mismatch = Math.abs((gross - discount + tax) - totalSales) > 0.01;
+      const gross = st.products.reduce((s, p) => s + Number(p.total_revenue || 0), 0);
+      const discount = Number(st.recon.discount || 0);
+      const tax = Number(st.recon.tax || 0);
+      const totalSales = Number(st.recon.totalSales || 0);
+      const computed = gross - discount + tax;
+      const mismatch = Math.abs(computed - totalSales) > 0.01;
 
       const rowCss = 'display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:3px 0;font-size:0.82rem;color:var(--ink-soft);';
-      let html = `
+      let html = '';
+      if (filtered) {
+        html += `<div style="font-size:0.74rem;font-style:italic;color:var(--ink-soft);padding-bottom:4px;">Filter applies to the rows above only — this reconciliation always covers all ${st.products.length} products.</div>`;
+      }
+      html += `
         <div style="${rowCss}"><span>Gross product value</span><span style="white-space:nowrap;">${fmt(gross)}</span></div>`;
       if (Math.abs(discount) > 0.005) {
         html += `
@@ -272,9 +519,11 @@
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:6px;padding-top:7px;border-top:1px solid var(--line);font-size:0.92rem;font-weight:700;${mismatch ? 'color:var(--red);' : ''}">
           <span>= Gross sales</span><span style="white-space:nowrap;">${fmt(totalSales)}</span>
         </div>`;
+      // The desktop keeps this explanation in a hover title; a phone cannot
+      // hover, so it is spelled out under the figure.
       if (mismatch) {
         html += `
-        <div style="padding-top:4px;font-size:0.74rem;color:var(--red);">Doesn't add up — check bill discounts &amp; tax.</div>`;
+        <div style="padding-top:4px;font-size:0.74rem;color:var(--red);">Could not reconcile: ${fmt(gross)} gross value less ${fmt(discount)} discount plus ${fmt(tax)} tax comes to ${fmt(computed)}, but Gross Sales reports ${fmt(totalSales)}.</div>`;
       }
       box.innerHTML = html;
       box.style.display = 'block';
@@ -282,36 +531,67 @@
 
     /* ---------- day mode ---------- */
     async function loadReport() {
+      const seq = ++loadSeq;
       try {
         const date = $('filter-date').value || todayISO();
+        const r = await api(`/api/reports/daily?date=${date}`);
+        if (seq !== loadSeq) return;
         $('report-title').textContent = 'Report — ' + formatDate(date);
         $('range-meta').style.display = 'none';
         $('range-empty').style.display = 'none';
         $('tile-other').style.display = 'none';
-        const r = await api(`/api/reports/daily?date=${date}`);
+        $('r-net-note').style.display = 'none';
+        $('chart-card').style.display = 'none';
+        $('expcats-card').style.display = 'none';
+        $('report-results').style.display = 'block';
         renderSalesTiles(r.sales);
-        $('r-bills').textContent = r.sales.bill_count;
         $('r-cost').textContent = fmt(r.cost_of_goods);
-        $('r-gross').textContent = fmt(r.gross_profit);
-        $('r-gross').className = 'val ' + (r.gross_profit >= 0 ? 'green' : 'red');
+        setSigned('r-gross', r.gross_profit);
         $('r-exp').textContent = fmt(r.expenses);
-        const net = r.gross_profit - r.expenses;
-        $('r-net').textContent = fmt(net);
-        $('r-net').className = 'val ' + (net >= 0 ? 'green' : 'red');
-        $('r-disposal').textContent = fmt(r.disposal_loss || 0);
+        setSigned('r-net', r.gross_profit - r.expenses);
+        $('r-disposal').textContent = fmt(r.disposal_loss || 0) + (r.disposal_count ? ` · ${r.disposal_count}` : '');
         if (r.disposals && r.disposals.length) {
           $('disposals-card').style.display = 'block';
           $('r-disposals').innerHTML = r.disposals.map(d => `
-            <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:0.9rem;">
-              <span>${escapeHtml(d.product_name)} <span style="color:var(--ink-soft);">× ${d.quantity}</span>${d.reason ? ` <small style="color:var(--ink-soft);">— ${escapeHtml(d.reason)}</small>` : ''}</span>
-              <strong style="color:var(--red);">-${fmt(d.cost_loss)}</strong>
+            <div class="line-row">
+              <span>${escapeHtml(d.product_name)} <span class="meta">× ${qtyFmt(d.quantity)}</span>${d.reason ? ` <small class="meta">— ${escapeHtml(d.reason)}</small>` : ''}</span>
+              <strong class="neg" style="white-space:nowrap;">-${fmt(d.cost_loss)}</strong>
             </div>`).join('');
         } else {
           $('disposals-card').style.display = 'none';
         }
 
         renderPayment(r.by_payment);
-        renderProducts(r.top_products, {
+        renderProducts('rp', r.top_products, {
+          discount: r.sales.total_discount,
+          tax: r.sales.total_tax,
+          totalSales: r.sales.total_sales
+        });
+      } catch (err) { toast(err.message, 'error'); }
+    }
+
+    /* ---------- monthly P&L ---------- */
+    async function loadMonthly() {
+      const seq = ++loadSeq;
+      const month = $('report-month').value;
+      const year = $('report-year').value;
+      try {
+        const r = await api(`/api/reports/monthly?month=${month}&year=${year}`);
+        if (seq !== loadSeq) return;
+        $('report-title').textContent = `Monthly P&L — ${MONTHS[parseInt(month, 10) - 1]} ${year}`;
+        $('range-meta').style.display = 'none';
+        $('range-empty').style.display = 'none';
+        $('disposals-card').style.display = 'none';
+        $('report-results').style.display = 'block';
+        $('chart-card').style.display = 'block';
+        $('expcats-card').style.display = 'block';
+
+        renderPnlTiles(r);
+        renderDailyChart(r.daily_sales);
+        renderExpenseCats(r.expenses && r.expenses.by_category, (r.expenses && r.expenses.total) || 0);
+        renderPayment(r.by_payment);
+        // Every product sold this month
+        renderProducts('rp', r.top_products, {
           discount: r.sales.total_discount,
           tax: r.sales.total_tax,
           totalSales: r.sales.total_sales
@@ -321,46 +601,111 @@
 
     /* ---------- range mode ---------- */
     async function loadRange() {
+      let start = $('start-date').value;
+      let end = $('end-date').value;
+      if (!start || !end) {
+        toast('Please pick both a start and an end date', 'error');
+        return;
+      }
+      if (start > end) {
+        const swap = start; start = end; end = swap;
+        $('start-date').value = start;
+        $('end-date').value = end;
+        toast('Start date was after end date - swapped them');
+      }
+      const seq = ++loadSeq;
+      let r;
       try {
-        let start = $('start-date').value || todayISO();
-        let end = $('end-date').value || todayISO();
-        if (start > end) {
-          const swap = start; start = end; end = swap;
-          $('start-date').value = start;
-          $('end-date').value = end;
+        r = await api(`/api/reports/range?start_date=${start}&end_date=${end}`);
+      } catch (err) {
+        toast('Failed to load report: ' + err.message, 'error');
+        return;
+      }
+      if (seq !== loadSeq) return;
+      const days = r.days || 1;
+      const from = formatDate(r.start_date || start);
+      const to = formatDate(r.end_date || end);
+      $('report-title').textContent = 'Range summary';
+      $('range-meta').style.display = 'block';
+      $('range-meta').textContent = `${from} — ${to} · ${days} day${days === 1 ? '' : 's'}`;
+      $('disposals-card').style.display = 'none';
+
+      const sales = r.sales || {};
+      renderPnlTiles(r);
+
+      // A range holding only a refund (of a bill sold before it) still has a figure to show.
+      const hasSales = (sales.bill_count || 0) > 0 || (sales.refund_count || 0) > 0;
+      $('range-empty').textContent = `No sales or refunds between ${from} and ${to}`;
+      $('range-empty').style.display = hasSales ? 'none' : 'block';
+      $('report-results').style.display = hasSales ? 'block' : 'none';
+      if (!hasSales) return;
+
+      $('chart-card').style.display = 'block';
+      $('expcats-card').style.display = 'block';
+      renderDailyChart(r.daily_sales);
+      renderExpenseCats(r.expenses && r.expenses.by_category, (r.expenses && r.expenses.total) || 0);
+      renderPayment(r.by_payment);
+      // Every product sold in the range
+      renderProducts('rp', r.top_products, {
+        discount: sales.total_discount,
+        tax: sales.total_tax,
+        totalSales: sales.total_sales
+      });
+    }
+
+    /* ---------- top products ---------- */
+    // Sold by sale day, refunded later or not (see the note in src/routes/reports.ts).
+    async function loadTopProducts() {
+      const seq = ++loadSeq;
+      try {
+        const data = await api(`/api/reports/top-products?days=${$('top-period').value}`);
+        if (seq !== loadSeq) return;
+        renderProducts('tp', data);
+
+        // The desktop doughnut: the top 8 by revenue, everything else lumped as "Other (n)".
+        const list = Array.isArray(data) ? data : [];
+        if (!list.length) { $('tp-chart').innerHTML = '<div class="empty">No products sold</div>'; return; }
+        const slices = list.slice(0, 8).map(p => ({ label: p.product_name, value: Number(p.total_revenue || 0) }));
+        const rest = list.slice(8);
+        if (rest.length) {
+          slices.push({ label: `Other (${rest.length})`, value: rest.reduce((s, p) => s + Number(p.total_revenue || 0), 0) });
         }
-        const r = await api(`/api/reports/range?start_date=${start}&end_date=${end}`);
-        const days = r.days || 1;
-        const from = formatDate(r.start_date || start);
-        const to = formatDate(r.end_date || end);
-        $('report-title').textContent = 'Range summary';
-        $('range-meta').style.display = 'block';
-        $('range-meta').textContent = `${from} — ${to} · ${days} day${days === 1 ? '' : 's'}`;
-        $('disposals-card').style.display = 'none';
-        $('tile-other').style.display = 'block';
+        const total = slices.reduce((s, x) => s + x.value, 0) || 1;
+        $('tp-chart').innerHTML = slices.map((x, i) => {
+          const pct = x.value / total * 100;
+          const color = SHARE_COLORS[i % SHARE_COLORS.length];
+          return `<div class="share-row">
+            <div class="share-head">
+              <span style="min-width:0;"><span class="swatch" style="background:${color};"></span>${escapeHtml(x.label)} <span class="meta">${pct.toFixed(1)}%</span></span>
+              <span class="amt">${fmt(x.value)}</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill" style="width:${Math.max(pct, 1).toFixed(1)}%;background:${color};"></div></div>
+          </div>`;
+        }).join('');
+      } catch (err) { toast(err.message, 'error'); }
+    }
 
-        const sales = r.sales || {};
-        const expenses = (r.expenses && r.expenses.total) || 0;
-        renderSalesTiles(sales);
-        $('r-bills').textContent = sales.bill_count || 0;
-        $('r-cost').textContent = fmt(r.cost_of_goods);
-        $('r-gross').textContent = fmt(r.gross_profit);
-        $('r-gross').className = 'val ' + (r.gross_profit >= 0 ? 'green' : 'red');
-        $('r-exp').textContent = fmt(expenses);
-        $('r-other').textContent = fmt(r.other_income);
-        $('r-net').textContent = fmt(r.net_profit);
-        $('r-net').className = 'val ' + (r.net_profit >= 0 ? 'green' : 'red');
-        $('r-disposal').textContent = fmt(r.disposal_loss || 0) + (r.disposal_count ? ` · ${r.disposal_count}` : '');
-
-        $('range-empty').textContent = `No sales or refunds between ${from} and ${to}`;
-        $('range-empty').style.display = (sales.bill_count || 0) || (sales.refund_count || 0) ? 'none' : 'block';
-
-        renderPayment(r.by_payment);
-        renderProducts(r.top_products, {
-          discount: sales.total_discount,
-          tax: sales.total_tax,
-          totalSales: sales.total_sales
-        });
+    /* ---------- stock summary ---------- */
+    async function loadStock() {
+      const seq = ++loadSeq;
+      try {
+        const data = await api('/api/reports/stock-summary');
+        if (seq !== loadSeq) return;
+        const list = Array.isArray(data) ? data : [];
+        const low = list.filter(s => s.is_low).length;
+        $('stock-count').textContent = list.length ? ` (${list.length}${low ? ` · ${low} low` : ''})` : '';
+        // Low items come first (the server orders by is_low), tinted as on the desktop.
+        $('stock-list').innerHTML = list.map(s => `
+          <div class="list-item${s.is_low ? ' stock-low' : ''}">
+            <div class="list-head">
+              <span class="list-title">${escapeHtml(s.name)}</span>
+              ${s.is_low ? '<span class="badge danger">Low stock</span>' : '<span class="badge success">OK</span>'}
+            </div>
+            <div class="list-head" style="margin-top:2px;">
+              <span class="list-meta">${escapeHtml(s.category_name || '-')}</span>
+              <span style="font-weight:700;white-space:nowrap;">${escapeHtml(s.quantity)} ${escapeHtml(s.unit)}</span>
+            </div>
+          </div>`).join('') || '<div class="empty">No stock items</div>';
       } catch (err) { toast(err.message, 'error'); }
     }
 

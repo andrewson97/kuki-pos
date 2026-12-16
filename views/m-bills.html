@@ -7,6 +7,26 @@
   <title>KUKI · Bills</title>
   <link rel="icon" href="/public/img/kuki_logo.png">
   <link rel="stylesheet" href="/public/css/mobile.css">
+  <style>
+    .filters input { min-height: 44px; font-size: 16px; }
+    .list-item { cursor: pointer; }
+    .bill-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 0.85rem; margin-bottom: 14px; }
+    .bill-meta .k { color: var(--ink-soft); }
+    .item-row { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
+    .item-row .sub { color: var(--ink-soft); font-size: 0.8rem; }
+    .tot-row { display: flex; justify-content: space-between; font-size: 0.9rem; padding: 4px 0; }
+    .note-box { padding: 10px; border-radius: 8px; margin: 10px 0; font-size: 0.85rem; }
+    .note-box input[type="text"] { width: 100%; min-height: 44px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px; font-size: 16px; margin-top: 8px; }
+    .btn-row { flex-wrap: wrap; }
+    /* The restock tick sits in a .field, whose label and input rules (block,
+       uppercase, full-width box) are for text fields: undone here. */
+    .field .check-row { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; padding: 6px 0; margin: 0; text-transform: none; letter-spacing: 0; font-size: 0.92rem; color: var(--ink); }
+    .field .check-row input { width: 22px; height: 22px; padding: 0; flex: none; margin-top: 1px; }
+    .field input { font-size: 16px; }
+    /* closing.js dialogs (the admin password) sit at z-index 2000; a toast
+       raised while one is open has to show above it, not dimmed behind. */
+    #toast-area { z-index: 2100; }
+  </style>
 </head>
 <body>
   <div class="topbar">
@@ -14,9 +34,12 @@
     <h1>Bills</h1>
     <a href="/bills?desktop=1" class="right">Desktop</a>
   </div>
+  <!-- Same search as the desktop page: the server matches the token number,
+       the customer's name or their phone, within the chosen date (clear the
+       date to search every day). -->
   <div class="filters">
-    <input type="date" id="filter-date">
-    <input type="text" id="filter-search" placeholder="Token / customer">
+    <input type="date" id="filter-date" aria-label="Bill date">
+    <input type="search" id="filter-search" placeholder="Token / customer / phone" enterkeyhint="search" aria-label="Search bills">
   </div>
   <div id="bills-list"><div class="empty">Loading…</div></div>
 
@@ -32,7 +55,8 @@
   <!-- Only for the admin-approval pieces a cashier's refund uses (askAdmin, wireRefundDecision). -->
   <script src="/public/js/closing.js"></script>
   <script>
-    let allBills = [];
+    let searchTimer = null;
+    let loadSeq = 0;
 
     // Stored as 'upi' (the database only allows cash/card/upi); shown as LankaQR.
     function payLabel(m) {
@@ -44,161 +68,235 @@
       return ({ takeaway: 'Takeaway', dine_in: 'Dine in' })[t] || '';
     }
 
+    const isAdmin = () => !!(currentUser && currentUser.role === 'admin');
+    const tokenStr = (t) => String(t).padStart(3, '0');
+    function statusClass(s) { return s === 'completed' ? 'success' : (s === 'refunded' ? 'warning' : 'danger'); }
+
+    // A bill made by collecting a pre-order never took anything out of stock,
+    // so its refund can never put anything back (the server ignores the choice
+    // for these too).
+    function isPreorderBill(bill) {
+      return String(bill.cart_id || '').startsWith('preorder-');
+    }
+
     async function load() {
       await bootMobile();
       $('filter-date').value = todayISO();
       $('filter-date').addEventListener('change', loadBills);
-      $('filter-search').addEventListener('input', renderBills);
+      // The search runs on the server (it also matches phone numbers and other
+      // days than the one loaded), so typing waits for a pause before asking.
+      $('filter-search').addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(loadBills, 350);
+      });
+      $('filter-search').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { clearTimeout(searchTimer); e.target.blur(); loadBills(); }
+      });
       loadBills();
     }
 
     async function loadBills() {
+      // Only the newest request draws the list: a slow answer to an older
+      // search must not overwrite the results of the one typed after it.
+      const seq = ++loadSeq;
       try {
         const params = new URLSearchParams();
-        if ($('filter-date').value) params.set('date', $('filter-date').value);
-        allBills = await api(`/api/pos/bills?${params}`);
-        renderBills();
+        const date = $('filter-date').value;
+        const search = $('filter-search').value.trim();
+        if (date) params.set('date', date);
+        if (search) params.set('search', search);
+        const bills = await api(`/api/pos/bills?${params}`);
+        if (seq !== loadSeq) return;
+        renderBills(bills);
       } catch (err) { toast(err.message, 'error'); }
     }
 
-    function renderBills() {
-      const q = $('filter-search').value.toLowerCase().trim();
-      const filtered = q
-        ? allBills.filter(b => String(b.token_number).includes(q) || (b.customer_name || '').toLowerCase().includes(q))
-        : allBills;
-
-      if (!filtered.length) { $('bills-list').innerHTML = '<div class="empty">No bills</div>'; return; }
-      $('bills-list').innerHTML = filtered.map(b => `
-        <div class="list-item" onclick="openBill(${b.id})">
+    function renderBills(bills) {
+      if (!bills.length) { $('bills-list').innerHTML = '<div class="empty">No bills found</div>'; return; }
+      $('bills-list').innerHTML = bills.map(b => `
+        <div class="list-item" onclick="openBill(${Number(b.id)})">
           <div class="list-head">
-            <span class="list-title">#${String(b.token_number).padStart(3,'0')} · ${escapeHtml(b.customer_name || 'Walk-in')}</span>
+            <span class="list-title">#${tokenStr(b.token_number)} · ${escapeHtml(b.customer_name || 'Walk-in')}</span>
             <span class="list-amount">${fmt(b.total)}</span>
           </div>
+          <div class="list-meta">${formatDate(b.bill_date)} · ${formatTime(b.created_at)} · ${escapeHtml(b.cashier_name || '-')}</div>
           <div class="list-head" style="margin-top:4px;">
-            <span class="list-meta">${formatTime(b.created_at)} · ${payLabel(b.payment_method)}${orderTypeLabel(b.order_type) ? ' · ' + orderTypeLabel(b.order_type) : ''}</span>
-            <span class="badge ${b.refund_pending || b.status === 'refunded' ? 'warning' : b.status === 'completed' ? 'success' : 'danger'}">${b.refund_pending ? 'refund asked' : b.status}</span>
+            <span class="list-meta">${payLabel(b.payment_method)}${orderTypeLabel(b.order_type) ? ' · ' + orderTypeLabel(b.order_type) : ''}</span>
+            <span><span class="badge ${statusClass(b.status)}">${escapeHtml(b.status)}</span>${b.refund_pending ? ' <span class="badge warning">refund asked</span>' : ''}</span>
           </div>
         </div>`).join('');
     }
 
     async function openBill(id) {
-      try {
-        const bill = await api(`/api/pos/bills/${id}`);
-        const itemsHtml = bill.items.map(i => `
-          <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line);font-size:0.9rem;">
-            <span>${escapeHtml(i.product_name)} <span style="color:var(--ink-soft);">× ${i.quantity}</span></span>
-            <span>${fmt(i.total)}</span>
-          </div>`).join('');
-        // Not while a refund of it already waits on an admin.
-        const canRefund = bill.status === 'completed' && !bill.refund_request;
-        const rq = bill.refund_request;
-        const isAdmin = !!(currentUser && currentUser.role === 'admin');
-        // A pre-order collection never took stock out, so its refund cannot put
-        // any back; the checkbox is replaced by a line saying so.
-        const fromPreorder = String(bill.cart_id || '').startsWith('preorder-');
-        $('bill-detail').innerHTML = `
-          <h3>Bill #${String(bill.token_number).padStart(3,'0')}</h3>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:0.85rem;margin-bottom:14px;">
-            <div><span style="color:var(--ink-soft);">Date</span><br>${formatDateTime(bill.created_at)}</div>
-            <div><span style="color:var(--ink-soft);">Cashier</span><br>${escapeHtml(bill.cashier_name || '-')}</div>
-            <div><span style="color:var(--ink-soft);">Customer</span><br>${escapeHtml(bill.customer_name || 'Walk-in')}</div>
-            <div><span style="color:var(--ink-soft);">Payment</span><br>${payLabel(bill.payment_method)}${orderTypeLabel(bill.order_type) ? ' · ' + orderTypeLabel(bill.order_type) : ''}</div>
-          </div>
-          <div style="margin-bottom:12px;">${itemsHtml}</div>
-          <div style="display:flex;justify-content:space-between;font-size:0.9rem;padding:4px 0;"><span>Subtotal</span><span>${fmt(bill.subtotal)}</span></div>
-          ${bill.discount > 0 ? `<div style="display:flex;justify-content:space-between;font-size:0.9rem;padding:4px 0;"><span>Discount</span><span>-${fmt(bill.discount)}</span></div>` : ''}
-          ${bill.tax_amount > 0 ? `<div style="display:flex;justify-content:space-between;font-size:0.9rem;padding:4px 0;"><span>Tax</span><span>${fmt(bill.tax_amount)}</span></div>` : ''}
-          <div style="display:flex;justify-content:space-between;font-weight:700;padding:8px 0;border-top:2px solid var(--line);border-bottom:2px solid var(--line);margin:8px 0;font-size:1.05rem;"><span>TOTAL</span><span>${fmt(bill.total)}</span></div>
-          ${bill.refund_reason ? `<div style="background:#fef3c7;padding:10px;border-radius:8px;margin:10px 0;font-size:0.85rem;"><strong>Refunded:</strong> ${escapeHtml(bill.refund_reason)}<br><small>by ${escapeHtml(bill.refunded_by_name || '-')}${bill.refund_approved_by_name && bill.refund_approved_by_name !== bill.refunded_by_name ? `, approved by ${escapeHtml(bill.refund_approved_by_name)}` : ''} on ${formatDateTime(bill.refunded_at)} · ${bill.refund_restocked ? 'items put back into stock' : 'items NOT put back into stock'}</small></div>` : ''}
-          ${rq ? `<div id="refund-request-box" style="background:#fffbeb;border-left:4px solid var(--amber);padding:10px;border-radius:8px;margin:10px 0;font-size:0.85rem;">
-              <strong>Refund waiting for an admin.</strong><br>Asked by ${escapeHtml(rq.user_name || '-')} at ${formatTime(rq.created_at)}: &ldquo;${escapeHtml(rq.reason)}&rdquo; · ${rq.restock ? 'items WILL be put back into stock' : 'items will NOT be put back into stock'}
-              ${isAdmin
-                ? `<input type="text" data-role="note" placeholder="Note (needed to reject)" style="margin-top:8px;">
-                   <div class="btn-row" style="margin-top:8px;"><button class="btn btn-success" data-act="approve">Approve refund</button><button class="btn btn-outline" data-act="reject" style="color:var(--red);">Reject</button></div>`
-                : `<div class="btn-row" style="margin-top:8px;"><button class="btn btn-primary" onclick="refundAdminHere(${Number(rq.id)}, ${Number(bill.token_number)}, ${Number(bill.total)})">Admin: approve here</button>${currentUser && currentUser.id === rq.user_id ? `<button class="btn btn-outline" onclick="withdrawRefund(this, ${Number(rq.id)})">Withdraw</button>` : ''}</div>`}
-            </div>` : ''}
-          <div class="btn-row" style="margin-top:14px;">
-            <button class="btn btn-outline" onclick="reprint(${id})">Reprint</button>
-            ${canRefund ? `<button class="btn btn-danger" onclick="$('refund-panel').style.display='block'">Refund…</button>` : ''}
-          </div>
-          ${canRefund ? `
-            <div id="refund-panel" style="display:none;margin-top:12px;padding:12px;border:1.5px solid var(--red);border-radius:10px;">
-              <div style="font-weight:700;color:var(--red);margin-bottom:8px;">Refund ${fmt(bill.total)}</div>
-              <div class="field"><label>Reason (required)</label><input type="text" id="refund-reason" placeholder="e.g., cake damaged"></div>
-              ${fromPreorder
-                ? `<div style="color:var(--ink-soft);font-size:0.8rem;margin-bottom:10px;">From a pre-order collection — that never took anything out of stock, so nothing is put back.</div>`
-                : `<div class="field"><label style="display:flex;gap:8px;align-items:flex-start;"><input type="checkbox" id="refund-restock" style="width:auto;margin-top:3px;"> <span>Put items back into stock<br><small style="color:var(--ink-soft);font-weight:400;">Only if they go back on the shelf to sell again. Leave off for returned or damaged items.</small></span></label></div>`}
-              <button class="btn btn-danger" onclick="refundBill(this, ${id}, ${bill.total})">Confirm refund</button>
-              <!-- A cashier's refund needs an admin: filled by askRefundApproval(). -->
-              <div id="refund-approval" style="margin-top:10px;"></div>
-            </div>` : ''}
-          <button class="btn btn-outline" style="margin-top:8px;" onclick="closeSheet('bill-sheet')">Close</button>`;
-        if (rq && isAdmin) {
-          Closing.wireRefundDecision($('refund-request-box'), rq.id, null, async () => { closeSheet('bill-sheet'); loadBills(); }, toast, withBusy);
-        }
-        openSheet('bill-sheet');
-      } catch (err) { toast(err.message, 'error'); }
+      let bill;
+      try { bill = await api(`/api/pos/bills/${id}`); }
+      catch (err) { toast(err.message, 'error'); return; }
+      const itemsHtml = bill.items.map(i => `
+        <div class="item-row">
+          <span>${escapeHtml(i.product_name)}<br><span class="sub">${i.quantity} × ${fmt(i.unit_price)}</span></span>
+          <span>${fmt(i.total)}</span>
+        </div>`).join('');
+      // Not while a refund of it already waits on an admin.
+      const canRefund = bill.status === 'completed' && !bill.refund_request;
+      const rq = bill.refund_request;
+      const admin = isAdmin();
+      $('bill-detail').innerHTML = `
+        <div class="list-head" style="margin-bottom:12px;">
+          <h3 style="margin:0;">Bill #${tokenStr(bill.token_number)}</h3>
+          <span class="badge ${statusClass(bill.status)}" style="font-size:0.78rem;">${escapeHtml(String(bill.status).toUpperCase())}</span>
+        </div>
+        <div class="bill-meta">
+          <div><span class="k">Date</span><br>${formatDate(bill.bill_date)}</div>
+          <div><span class="k">Time</span><br>${formatDateTime(bill.created_at)}</div>
+          <div><span class="k">Customer</span><br>${escapeHtml(bill.customer_name || 'Walk-in')}</div>
+          <div><span class="k">Payment</span><br>${payLabel(bill.payment_method)}</div>
+          ${orderTypeLabel(bill.order_type) ? `<div><span class="k">Order</span><br>${orderTypeLabel(bill.order_type)}</div>` : ''}
+          <div><span class="k">Cashier</span><br>${escapeHtml(bill.cashier_name || '-')}</div>
+        </div>
+        ${bill.status === 'refunded' ? `
+          <div class="note-box" style="background:#fef3c7;">
+            <strong>Refunded</strong> by ${escapeHtml(bill.refunded_by_name || '-')} on ${formatDateTime(bill.refunded_at) || '-'}${bill.refund_approved_by_name && bill.refund_approved_by_name !== bill.refunded_by_name ? `, approved by ${escapeHtml(bill.refund_approved_by_name)}` : ''}<br>
+            <strong>Reason:</strong> ${escapeHtml(bill.refund_reason || '-')}<br>
+            <strong>Stock:</strong> ${bill.refund_restocked ? 'items were put back into stock' : 'items were NOT put back into stock'}
+          </div>` : ''}
+        <div style="margin-bottom:12px;">${itemsHtml}</div>
+        <div class="tot-row"><span>Subtotal</span><span>${fmt(bill.subtotal)}</span></div>
+        ${bill.discount > 0 ? `<div class="tot-row"><span>Discount</span><span>-${fmt(bill.discount)}</span></div>` : ''}
+        ${bill.tax_amount > 0 ? `<div class="tot-row"><span>Tax (${escapeHtml(bill.tax_rate)}%)</span><span>${fmt(bill.tax_amount)}</span></div>` : ''}
+        <div style="display:flex;justify-content:space-between;font-weight:700;padding:8px 0;border-top:2px solid var(--line);border-bottom:2px solid var(--line);margin:8px 0;font-size:1.05rem;"><span>TOTAL</span><span>${fmt(bill.total)}</span></div>
+        ${rq ? `<div id="refund-request-box" class="note-box" style="background:#fffbeb;border-left:4px solid var(--amber);">
+            <strong>Refund waiting for an admin.</strong><br>Asked by ${escapeHtml(rq.user_name || '-')} at ${formatTime(rq.created_at)}: &ldquo;${escapeHtml(rq.reason)}&rdquo; · ${rq.restock ? 'items WILL be put back into stock' : 'items will NOT be put back into stock'}
+            ${admin
+              ? `<input type="text" data-role="note" placeholder="Note (needed to reject)">
+                 <div class="btn-row" style="margin-top:8px;"><button class="btn btn-success" data-act="approve">Approve refund</button><button class="btn btn-danger" data-act="reject">Reject</button></div>`
+              : `<div class="btn-row" style="margin-top:8px;"><button class="btn btn-primary" onclick="refundAdminHere(${Number(rq.id)}, ${Number(bill.token_number)}, ${Number(bill.total)})">Admin: approve here</button>${currentUser && currentUser.id === rq.user_id ? `<button class="btn btn-outline" onclick="withdrawRefund(this, ${Number(rq.id)})">Withdraw request</button>` : ''}</div>`}
+          </div>` : ''}
+        <div class="btn-row" style="margin-top:14px;">
+          <button class="btn btn-outline" onclick="printSlip(this, ${Number(id)}, 'kitchen')">Print kitchen copy</button>
+          <button class="btn btn-outline" onclick="printSlip(this, ${Number(id)}, 'customer')">Print customer copy</button>
+        </div>
+        ${canRefund ? `
+          <button class="btn btn-danger" style="margin-top:8px;" onclick="showRefundPanel()">Refund bill…</button>
+          <!-- The button above only opens this panel; the panel's own button
+               does the refund, after the reason and the restock choice have
+               been seen. -->
+          <div id="refund-panel" style="display:none;margin-top:12px;padding:12px;border:1.5px solid var(--red);border-radius:10px;">
+            <div style="font-weight:700;color:var(--red);margin-bottom:8px;">Refund ${fmt(bill.total)}</div>
+            <div class="field"><label for="refund-reason">Reason (required)</label><input type="text" id="refund-reason" placeholder="e.g., cake damaged, wrong order"></div>
+            ${isPreorderBill(bill)
+              ? `<div style="color:var(--ink-soft);font-size:0.8rem;margin-bottom:10px;">This bill came from collecting a pre-order. Collecting never took anything out of stock, so refunding it puts nothing back.</div>`
+              : `<div class="field"><label class="check-row"><input type="checkbox" id="refund-restock"> <span>Put items back into stock<br><small style="color:var(--ink-soft);">Tick only if the items are going back on the shelf to be sold again. Leave it off for returned, damaged or eaten items.</small></span></label></div>`}
+            <button class="btn btn-danger" onclick="refundBill(this, ${Number(id)}, ${Number(bill.token_number)}, ${Number(bill.total)})">Confirm refund</button>
+            <!-- A cashier's refund needs an admin: filled by askRefundApproval(). -->
+            <div id="refund-approval" style="margin-top:10px;"></div>
+          </div>` : ''}
+        <button class="btn btn-outline" style="margin-top:8px;" onclick="closeSheet('bill-sheet')">Close</button>`;
+      // A refund already waiting: the admin decides it here (approving IS the refund).
+      if (rq && admin) {
+        Closing.wireRefundDecision($('refund-request-box'), rq.id, null, afterRefund, toast, withBusy);
+      }
+      openSheet('bill-sheet');
+      $('bill-sheet').querySelector('.sheet-inner').scrollTop = 0;
     }
 
-    async function reprint(id) {
-      try {
-        const res = await api(`/api/pos/bills/${id}/receipt`);
-        const w = window.open('', '_blank', 'width=350,height=700');
-        const logoUrl = window.location.origin + '/public/img/kuki_logo.png';
-        w.document.write(`<html><head><style>@page{size:58mm auto;margin:0;}body{font-family:monospace;width:58mm;margin:0;}.slip{width:58mm;padding:0 0 2mm;text-align:center;}.slip img{max-width:45mm;max-height:22mm;display:block;margin:0 auto 2px;}pre{font-size:13px;font-weight:600;white-space:pre-wrap;text-align:left;padding:0 1mm;}</style></head><body><div class="slip"><img src="${logoUrl}"><pre>${res.text}</pre></div><script>window.addEventListener('load',()=>{window.addEventListener('afterprint',()=>setTimeout(()=>window.close(),200));window.print();});<\/script></body></html>`);
+    async function afterRefund() {
+      closeSheet('bill-sheet');
+      await loadBills();
+    }
+
+    function showRefundPanel() {
+      $('refund-panel').style.display = 'block';
+      $('refund-reason').focus();
+      $('refund-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    // The slip is laid out for the 58mm thermal printer, as on the desktop page.
+    // The print window is opened straight from the tap, before the receipt is
+    // fetched: a phone browser blocks a window opened after an await, once the
+    // tap no longer counts as the reason for it.
+    async function printSlip(btn, id, which) {
+      // Checked before the window opens, or a second tap leaves a blank one.
+      if (btn.getAttribute('data-busy') === '1') return;
+      const w = window.open('', '_blank', 'width=350,height=700');
+      if (!w) { toast('Allow pop-ups for this site to print', 'error'); return; }
+      await withBusy(btn, async () => {
+        let res;
+        try { res = await api(`/api/pos/bills/${id}/receipt`); }
+        catch (err) { try { w.close(); } catch {} throw err; }
+        const text = which === 'kitchen' ? res.kitchen_text : res.text;
+        if (!text) { try { w.close(); } catch {} toast('Nothing to print', 'error'); return; }
+        // Only the customer copy carries the logo.
+        const logoHtml = which === 'customer' ? `<img src="${window.location.origin}/public/img/kuki_logo.png" alt="KUKI">` : '';
+        w.document.write(`
+          <html><head><title></title><style>
+            @page { size: 58mm auto; margin: 0; }
+            html, body { margin: 0; padding: 0; width: 58mm; font-family: 'Consolas', 'Courier New', monospace; }
+            .slip { padding: 0 0 2mm 0; width: 58mm; box-sizing: border-box; text-align: center; }
+            .slip img { display: block; margin: 0 auto 2px; max-width: 45mm; max-height: 22mm; }
+            .slip pre { font-family: inherit; font-size: 13px; font-weight: 600; line-height: 1.15; margin: 0; padding: 0 1mm; white-space: pre-wrap; text-align: left; }
+          </style></head><body>
+            <div class="slip">${logoHtml}<pre>${text}</pre></div>
+          </body></html>
+        `);
         w.document.close();
-      } catch (err) { toast(err.message, 'error'); }
+        // Print once the logo has loaded, or it prints as an empty box.
+        const imgs = Array.from(w.document.images);
+        await Promise.all(imgs.map(img => img.complete ? null : new Promise(r => { img.onload = img.onerror = r; })));
+        w.addEventListener('afterprint', () => setTimeout(() => { try { w.close(); } catch {} }, 200));
+        w.print();
+      }, 'Printing…');
     }
 
     // The checks and the confirm stay outside the guard: none of them writes, and
     // cancelling the confirm must not leave the button disabled. Restock is OFF
     // unless the box was ticked; a pre-order bill has no box, so it is always off.
-    async function refundBill(btn, id, total) {
+    async function refundBill(btn, id, token, total) {
       const trimmed = $('refund-reason').value.trim();
       if (!trimmed) { toast('Reason is required', 'error'); return; }
       const box = $('refund-restock');
       const restock = !!(box && box.checked);
-      // A cashier's refund only becomes a request for an admin; an admin's happens now.
-      const admin = !!(currentUser && currentUser.role === 'admin');
-      if (admin && !confirm(`Refund Rs. ${total.toFixed(2)}?\n${restock ? 'Items WILL be put back into stock.' : 'Items will NOT be put back into stock.'}`)) return;
-      await withBusy(btn, () => doRefund(id, total, { reason: trimmed, restock }), 'Refunding…');
+      // A cashier's refund only becomes a request for an admin, so there is
+      // nothing yet to warn about undoing; an admin's happens now.
+      if (isAdmin() && !confirm(`Refund this bill for ${fmt(total)}?\n${restock ? 'The items WILL be put back into stock.' : 'The items will NOT be put back into stock.'}\nThis cannot be undone.`)) return;
+      await withBusy(btn, () => doRefund(id, token, total, { reason: trimmed, restock }), 'Refunding…');
     }
 
     // The refund itself; `creds` is an admin's password typed in on this phone.
-    async function doRefund(id, total, body, creds) {
+    async function doRefund(id, token, total, body, creds) {
       let r;
       try {
         r = await api(`/api/pos/bills/${id}/refund`, { method: 'POST', body: { ...body, ...(creds || {}) } });
       } catch (err) {
         // A cashier's refund needs an admin: offer both ways, nothing changed yet.
-        if (err && err.status === 409 && err.data && err.data.needs_approval) { askRefundApproval(id, total, body); return; }
+        if (err && err.status === 409 && err.data && err.data.needs_approval) { askRefundApproval(id, token, total, body); return; }
         throw err;
       }
-      toast(r.restocked ? 'Bill refunded — items back in stock' : 'Bill refunded — stock unchanged');
+      toast(r.restocked ? 'Bill refunded — items put back into stock' : 'Bill refunded — stock unchanged');
       // Servings from an opened box go back only to a box that is still open.
-      if (r.portions && r.portions.not_returned > 0) toast('Some servings came from a box already finished — they could not go back', 'error');
-      closeSheet('bill-sheet');
-      loadBills();
+      if (r.portions && r.portions.not_returned > 0) {
+        toast('Some servings came from an opened box that is already finished, so they could not go back.', 'error');
+      }
+      await afterRefund();
     }
 
     // Request the admin's approval (the refund happens when they approve), or
     // the admin types their password here and it happens now.
-    function askRefundApproval(id, total, body) {
-      $('refund-approval').innerHTML = `<div style="background:#fffbeb;padding:10px;border-radius:8px;font-size:0.85rem;">
+    function askRefundApproval(id, token, total, body) {
+      $('refund-approval').innerHTML = `<div class="note-box" style="background:#fffbeb;margin:0;">
         <strong>A refund needs an admin's approval.</strong>
-        <div class="btn-row" style="margin-top:8px;"><button class="btn btn-primary" id="btn-refund-request">Request approval</button><button class="btn btn-outline" id="btn-refund-here">Admin: approve here</button></div></div>`;
+        <div class="btn-row" style="margin-top:8px;"><button class="btn btn-primary" id="btn-refund-request">Request admin approval</button><button class="btn btn-outline" id="btn-refund-here">Admin: approve here</button></div></div>`;
       $('btn-refund-request').onclick = (e) => withBusy(e.currentTarget, async () => {
         await api(`/api/pos/bills/${id}/refund-requests`, { method: 'POST', body });
         toast('Refund sent to the admin for approval');
-        closeSheet('bill-sheet');
-        loadBills();
+        await afterRefund();
       }, 'Sending…');
       $('btn-refund-here').onclick = async () => {
-        const creds = await Closing.askAdmin('Admin approval — refund', `Refund ${fmt(total)}. The admin's password approves it and the bill is refunded now.`);
+        const creds = await Closing.askAdmin('Admin approval — refund', `Refund bill #${tokenStr(token)} for ${fmt(total)}. The admin's password approves it and the bill is refunded now.`);
         if (!creds) return;
-        try { await doRefund(id, total, body, creds); }
+        try { await doRefund(id, token, total, body, creds); }
         catch (err) { toast((err && err.message) || 'Refund failed', 'error'); }
       };
+      $('refund-approval').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
 
     // The cashier who asked takes the request back (nothing was refunded).
@@ -206,20 +304,18 @@
       await withBusy(btn, async () => {
         await api(`/api/pos/refund-requests/${Number(reqId)}/cancel`, { method: 'POST', body: {} });
         toast('Refund request withdrawn');
-        closeSheet('bill-sheet');
-        loadBills();
+        await afterRefund();
       }, 'Withdrawing…');
     }
 
     // A refund already waiting, and the admin is holding this phone.
     async function refundAdminHere(reqId, token, total) {
-      const creds = await Closing.askAdmin('Admin approval — refund', `Refund bill #${String(token).padStart(3, '0')} for ${fmt(total)}. The admin's password approves it and the bill is refunded.`);
+      const creds = await Closing.askAdmin('Admin approval — refund', `Refund bill #${tokenStr(token)} for ${fmt(total)}. The admin's password approves it and the bill is refunded.`);
       if (!creds) return;
       try {
         await api(`/api/pos/refund-requests/${Number(reqId)}/approve`, { method: 'POST', body: creds });
         toast('Refund approved — the bill is refunded');
-        closeSheet('bill-sheet');
-        loadBills();
+        await afterRefund();
       } catch (err) { toast((err && err.message) || 'Could not approve', 'error'); }
     }
 
