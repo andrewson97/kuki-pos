@@ -271,3 +271,8 @@ input, select, textarea, button { font-family: inherit; font-size: inherit; }
   border-radius: 4px;
 }
 @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+/* While a sheet is open the page behind it neither scrolls nor pulls to
+   refresh: a swipe meant to close the sheet used to reload the page instead. */
+html:has(.sheet.open), html:has(.sheet.open) body { overflow: hidden; overscroll-behavior-y: none; }
+.sheet-handle { width: 44px; height: 5px; }
