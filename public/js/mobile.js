@@ -182,3 +182,64 @@ function closeSheet(id) {
   const el = $(id);
   if (el) el.classList.remove('open');
 }
+
+// ===== Bottom sheets: swipe down to close =====
+// The handle on top of every sheet says "drag me down", but nothing listened,
+// so the drag fell through to the page and Chrome's pull-to-refresh reloaded
+// it instead. Now a downward drag that STARTS with the sheet scrolled to its
+// top moves the sheet with the finger, and letting go past a quarter of its
+// height (or 120px) closes it. Anything else — scrolling the sheet's content,
+// a sideways swipe, a tap — is left alone.
+//
+// It closes by clicking the sheet's backdrop, so each sheet's own close logic
+// runs (the same `if(event.target===this) …` a tap outside it runs), and a
+// sheet that is deliberately not dismissable that way simply springs back.
+(function () {
+  let drag = null;
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1 || !e.target.closest) return;
+    const inner = e.target.closest('.sheet.open .sheet-inner');
+    if (!inner || e.target.closest('input, textarea, select')) return;
+    drag = { inner, sheet: inner.parentElement, y0: e.touches[0].clientY, x0: e.touches[0].clientX, dy: 0, active: false };
+  }, { passive: true });
+
+  document.addEventListener('touchmove', (e) => {
+    if (!drag) return;
+    const dy = e.touches[0].clientY - drag.y0;
+    const dx = e.touches[0].clientX - drag.x0;
+    if (!drag.active) {
+      if (dy > 0 && dy >= Math.abs(dx) && drag.inner.scrollTop <= 0) {
+        // Claimed from the first pixel: a pull down at the top of a sheet has
+        // nothing to scroll, and letting it through starts pull-to-refresh.
+        e.preventDefault();
+        if (dy < 8) return;
+        drag.active = true;
+        drag.inner.style.transition = 'none';
+      } else {
+        if (Math.abs(dy) > 8 || Math.abs(dx) > 8) drag = null;
+        return;
+      }
+    }
+    e.preventDefault();
+    drag.dy = Math.max(0, dy);
+    drag.inner.style.transform = `translateY(${drag.dy}px)`;
+  }, { passive: false });
+
+  function endDrag() {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    if (!d.active) return;
+    const inner = d.inner;
+    inner.style.transition = 'transform 0.18s ease-out';
+    if (d.dy > Math.min(120, inner.offsetHeight * 0.25)) {
+      d.sheet.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    }
+    // Back in place either way: closed sheets are display:none already, and
+    // one that refused to close slides back up.
+    inner.style.transform = '';
+    setTimeout(() => { inner.style.transition = ''; }, 200);
+  }
+  document.addEventListener('touchend', endDrag);
+  document.addEventListener('touchcancel', endDrag);
+})();

@@ -8,7 +8,7 @@
   <link rel="icon" href="/public/img/kuki_logo.png">
   <link rel="stylesheet" href="/public/css/mobile.css">
   <style>
-    body { padding-bottom: 76px; }
+    body { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
     /* Search, Pre-order and the category pills stick together right under the
        top bar. One sticky block, not two with hard-coded offsets: those offsets
        (60px / 116px) never matched the bar's real height, so the rows slid
@@ -30,10 +30,22 @@
     .prod-card .price s { color: var(--ink-soft); font-size: 0.68rem; font-weight: 500; margin-right: 3px; display: block; }
 
     /* Sticky cart bar */
-    .cart-bar { position: fixed; bottom: 0; left: 0; right: 0; background: var(--pink); color: white; min-height: 52px; padding: 8px 14px calc(8px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; justify-content: space-between; box-shadow: 0 -4px 12px rgba(0,0,0,0.15); z-index: 50; cursor: pointer; }
-    .cart-bar.empty { background: #cbd5e1; color: #6b7280; }
-    .cart-bar .count { background: white; color: var(--pink); border-radius: 999px; padding: 2px 10px; font-weight: 700; font-size: 0.85rem; margin-right: 10px; }
-    .cart-bar .total { font-weight: 700; }
+    /* The cart tray: a floating bar that says what is in the cart (count, the
+       lines in brief, the total) so the cashier can check an order without
+       opening the sheet, and bumps when a product lands in it. */
+    .cart-bar { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(135deg, var(--pink) 0%, var(--pink-dark) 100%); color: white; min-height: 60px; padding: 8px 10px 8px 8px; border-radius: 16px; display: flex; align-items: center; gap: 10px; box-shadow: 0 8px 22px rgba(232, 62, 140, 0.38); z-index: 50; cursor: pointer; }
+    .cart-bar:active { transform: scale(0.985); }
+    .cart-bar .count { flex: 0 0 auto; min-width: 40px; height: 40px; padding: 0 8px; border-radius: 12px; background: white; color: var(--pink); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.05rem; }
+    .cart-bar .cb-main { flex: 1; min-width: 0; line-height: 1.25; }
+    .cart-bar .cb-title { font-weight: 700; font-size: 0.95rem; white-space: nowrap; }
+    .cart-bar .cb-lines { font-size: 0.75rem; opacity: 0.92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cart-bar .total { flex: 0 0 auto; font-weight: 800; font-size: 1.1rem; white-space: nowrap; }
+    .cart-bar .cb-go { flex: 0 0 auto; font-size: 1.5rem; line-height: 1; opacity: 0.85; margin-left: -4px; }
+    .cart-bar.tray-empty { background: white; color: var(--ink-soft); box-shadow: 0 4px 14px rgba(0,0,0,0.10); border: 1px solid var(--line); }
+    .cart-bar.tray-empty .count { background: #f3f4f6; color: var(--ink-soft); }
+    .cart-bar.tray-empty .cb-title { color: var(--ink); }
+    .cart-bar.bump { animation: cartBump 0.28s ease-out; }
+    @keyframes cartBump { 0% { transform: scale(1); } 40% { transform: scale(1.04); } 100% { transform: scale(1); } }
 
     .shift-blocked { background: #fee2e2; color: #991b1b; padding: 10px 14px; font-size: 0.85rem; border-bottom: 1px solid var(--line); text-align: center; }
 
@@ -117,6 +129,8 @@
     .cart-head h3 { margin: 0; flex: 1; min-width: 0; }
     .cart-head .cart-actions { display: flex; gap: 6px; }
     .cart-head .cart-actions button { width: auto; flex: 0 0 auto; padding: 0 14px; }
+    .cart-head .cart-close { flex: 0 0 auto; width: 44px; height: 44px; border: none; border-radius: 999px; background: #f3f4f6; color: var(--ink); font-size: 1.05rem; font-weight: 700; }
+    .cart-head .cart-close:active { background: var(--line); }
     #cust-dropdown > div { min-height: 44px; display: flex; align-items: center; }
     .cust-picked { display: none; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding: 4px 4px 4px 12px; background: var(--green-soft); border-radius: 10px; color: var(--green); font-size: 0.9rem; font-weight: 600; }
     .cust-picked button { width: 44px; height: 44px; flex: 0 0 auto; border: none; background: transparent; color: var(--ink-soft); font-size: 1.3rem; }
@@ -197,9 +211,14 @@
 
   <!-- The totals start as "-" and recalc() fills in real figures as soon as
        the script runs. They used to show an unrendered template placeholder as text. -->
-  <div class="cart-bar empty" id="cart-bar" onclick="openCart()">
-    <div><span class="count" id="cart-count">0</span>View cart<span class="sync-offline">offline &mdash; retrying</span></div>
+  <div class="cart-bar tray-empty" id="cart-bar" onclick="openCart()">
+    <span class="count" id="cart-count">0</span>
+    <div class="cb-main">
+      <div class="cb-title" id="cart-title">View cart<span class="sync-offline">offline &mdash; retrying</span></div>
+      <div class="cb-lines" id="cart-lines"></div>
+    </div>
     <div class="total" id="cart-total">-</div>
+    <span class="cb-go">&rsaquo;</span>
   </div>
 
   <!-- Cart sheet -->
@@ -212,6 +231,10 @@
           <button class="btn btn-outline btn-sm" style="color:var(--blue);" onclick="parkCurrent(this)">⏸ Park</button>
           <button class="btn btn-outline btn-sm" style="color:var(--red);" onclick="clearCartClicked()">Clear</button>
         </span>
+        <!-- Close. The sheet covers nearly the whole screen, so there is little
+             backdrop to tap; outside .cart-actions so it still works while a
+             sale is saving and the cart is locked. -->
+        <button class="cart-close" aria-label="Close cart" onclick="closeSheet('cart-sheet')">&#x2715;</button>
       </div>
       <!-- The counter till says this in a tooltip on the badge; here it is a line,
            shown only while a hold sync is failing on the network. -->
@@ -365,7 +388,7 @@
        There is deliberately no customer search in here: the cart sheet already
        has one (with its + New button), and this sheet sits UNDER it so the
        cashier can open it, pick a customer and come straight back. -->
-  <div class="sheet" id="po-sheet" onclick="if(event.target===this)closePreorder()">
+  <div class="sheet" id="po-sheet" onclick="if(event.target===this)dismissPreorder()">
     <div class="sheet-inner">
       <div class="sheet-handle"></div>
       <h3>Pre-order &mdash; collect later</h3>
@@ -858,14 +881,31 @@
       }
     }
 
+    // The tray at the bottom of the till. The title text lives in its first
+    // text node so the "offline" tag inside the same element survives.
+    let trayCount = 0;
+    function renderCartTray(count, total) {
+      const bar = $('cart-bar');
+      $('cart-count').textContent = count;
+      $('cart-total').textContent = count ? fmt(total) : '';
+      // "tray-empty", not "empty": mobile.css .empty (the centred empty-list
+      // message) would otherwise restyle the whole tray.
+      bar.classList.toggle("tray-empty", count === 0);
+      $('cart-title').firstChild.textContent = count ? 'View cart' : 'Cart is empty';
+      $('cart-lines').textContent = count
+        ? cart.map(i => i.quantity > 1 ? `${i.product_name} ×${i.quantity}` : i.product_name).join(' · ')
+        : 'Tap a product to add it';
+      // A bump only when the cart grew, so the cashier sees the tap landed.
+      if (count > trayCount) { bar.classList.remove('bump'); void bar.offsetWidth; bar.classList.add('bump'); }
+      trayCount = count;
+    }
+
     function recalc() {
       syncDiscountFields();
       const t = cartTotals();
       const count = cart.reduce((s, i) => s + i.quantity, 0);
 
-      $('cart-count').textContent = count;
-      $('cart-total').textContent = fmt(t.total);
-      $('cart-bar').classList.toggle('empty', count === 0);
+      renderCartTray(count, t.total);
 
       $('s-subtotal').textContent = fmt(t.subtotal);
       $('s-savings').textContent = '-' + fmt(t.savings);
@@ -2916,6 +2956,14 @@
       poLines = [];
       poHideError();
       closeSheet('po-sheet');
+    }
+
+    // A tap outside the sheet or a swipe down (public/js/mobile.js) closes it
+    // through here. Closing throws the typed lines away, and a swipe is easy to
+    // make by accident, so ask first once anything has been added.
+    function dismissPreorder() {
+      if (poLines.length && !confirm('Discard this pre-order? The items you added will be lost.')) return;
+      closePreorder();
     }
 
     // ===== Saving the order =====
