@@ -13,19 +13,21 @@
       color: white;
       /* Not tucked up under the top bar any more: the bar is sticky and sits
          above this card, so the overlap hid the "Today's sales" label. */
-      margin: 12px 14px 0;
-      border-radius: 16px;
-      padding: 18px;
+      margin: 10px 10px 0;
+      border-radius: 14px;
+      padding: 14px;
       box-shadow: 0 6px 18px rgba(232, 62, 140, 0.25);
     }
     .stats-hero .label { font-size: 0.72rem; opacity: 0.85; text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 4px; }
-    .stats-hero .big { font-size: 2rem; font-weight: 700; line-height: 1.1; }
+    .stats-hero .big { font-size: 1.75rem; font-weight: 700; line-height: 1.1; }
     .stats-hero .sub { font-size: 0.85rem; opacity: 0.9; margin-top: 4px; }
-    .stats-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
-    .stats-row .mini { background: rgba(255,255,255,0.18); border-radius: 10px; padding: 10px 12px; }
-    .stats-row .mini .label { font-size: 0.65rem; }
-    .stats-row .mini .val { font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
-    .stats-recv { margin-top: 12px; background: rgba(255,255,255,0.18); border-radius: 10px; padding: 10px 12px; font-size: 0.85rem; }
+    /* Three small figures to a row: the five used to fill most of the first
+       screen at two to a row. */
+    .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+    .stats-row .mini { background: rgba(255,255,255,0.18); border-radius: 8px; padding: 7px 8px; min-width: 0; }
+    .stats-row .mini .label { font-size: 0.6rem; letter-spacing: 0.06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stats-row .mini .val { font-size: 0.92rem; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stats-recv { margin-top: 8px; background: rgba(255,255,255,0.18); border-radius: 8px; padding: 8px 10px; font-size: 0.85rem; }
     .stats-recv .label { font-size: 0.65rem; }
     .stats-recv .row { display: flex; justify-content: space-between; padding: 2px 0; }
     .exp-item { padding: 12px 0; border-bottom: 1px solid var(--line); }
@@ -60,11 +62,17 @@
     .card-secondary { background: #fbfbfc; box-shadow: none; border: 1px solid var(--line); }
     .card-secondary .stock-item.out { box-shadow: none; padding-left: 0; }
     .card-secondary .stock-name { color: var(--ink-soft); }
-    .quick-links { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 14px; }
-    .quick-link { background: var(--card); border-radius: 12px; padding: 14px; text-align: center; color: var(--ink); font-weight: 600; font-size: 0.85rem; box-shadow: 0 1px 3px rgba(0,0,0,0.04); min-height: 44px; }
-    .quick-link .qi { font-size: 1.5rem; display: block; margin-bottom: 4px; }
+    /* The menu: four small icon tiles to a row, like an app drawer, so every
+       screen is a thumb's reach from the top of home. */
+    .quick-links { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 6px; }
+    .quick-link { position: relative; background: var(--card); border-radius: 12px; padding: 9px 2px 7px; text-align: center; color: var(--ink); font-weight: 600; font-size: 0.72rem; line-height: 1.2; box-shadow: 0 1px 3px rgba(0,0,0,0.04); min-height: 62px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .quick-link .qi { font-size: 1.4rem; display: block; margin-bottom: 3px; }
+    .quick-link:active { background: #fdf2f8; }
+    /* The count badges (pre-orders due, cash approvals, pending expenses) sit
+       on the tile's corner instead of pushing its label onto a second line. */
+    .quick-link > span[id$="-badge"] { position: absolute; top: 4px; right: 4px; margin: 0 !important; font-size: 0.68rem !important; }
     /* Same groups as the desktop side menu, so the owner finds things in the same place. */
-    .nav-group { margin: 18px 2px 0; font-size: 0.7rem; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.12em; }
+    .nav-group { margin: 12px 2px 0; font-size: 0.7rem; font-weight: 700; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.12em; }
     .nav-group + .quick-links { margin-top: 8px; }
     .topbar img { height: 32px; filter: brightness(0) invert(1); }
     .who { font-size: 0.78rem; opacity: 0.9; text-align: right; }
@@ -103,6 +111,10 @@
   </div>
 
   <div class="container">
+    <!-- The phone's only navigation, near the top so every screen is one tap
+         from home. Built by renderNav() once the role is known, so a cashier
+         never sees an admin-only link flash in. -->
+    <div id="nav-links"></div>
     <!-- The desktop dashboard's count tiles. Filled from /api/dashboard/stats. -->
     <div class="stat-grid" id="count-tiles" style="display:none;">
       <div class="stat-tile"><div class="label">Active products</div><div class="val" id="stat-products">-</div></div>
@@ -139,9 +151,6 @@
       <h2>Recent bills today</h2>
       <div id="recent-bills"><div class="empty">Loading…</div></div>
     </div>
-    <!-- The phone's only navigation: built by renderNav() once the role is known,
-         so a cashier never sees an admin-only link flash in. -->
-    <div id="nav-links"></div>
     <button class="btn btn-outline logout-btn" onclick="logout(this)">Log out</button>
   </div>
 
@@ -214,17 +223,12 @@
       if (navBuilt || !currentUser) return;
       navBuilt = true;
       const isAdmin = currentUser.role === 'admin';
-      // A group heading with nothing visible under it (a cashier's Inventory
-      // and System) is dropped, as the desktop drops an empty divider.
-      const groups = [];
-      for (const item of NAV) {
-        if (item.group) groups.push({ name: item.group, links: [] });
-        else if (!item.admin || isAdmin) groups[groups.length - 1].links.push(item);
-      }
-      $('nav-links').innerHTML = groups.filter(g => g.links.length).map(g => `
-        <div class="nav-group">${escapeHtml(g.name)}</div>
-        <div class="quick-links">${g.links.map(l =>
-          `<a class="quick-link" href="${l.path}"${l.id ? ` id="${l.id}"` : ''}><span class="qi">${l.icon}</span>${escapeHtml(l.label)}</a>`).join('')}</div>`).join('');
+      // One continuous grid in the desktop menu's order. The group headings
+      // (Sales, Inventory, ...) are left out on the phone: each one started a
+      // new row and left half-empty rows behind it.
+      const links = NAV.filter(item => !item.group && (!item.admin || isAdmin));
+      $('nav-links').innerHTML = `<div class="quick-links" style="margin-top:10px;">${links.map(l =>
+        `<a class="quick-link" href="${l.path}"${l.id ? ` id="${l.id}"` : ''}><span class="qi">${l.icon}</span>${escapeHtml(l.label)}</a>`).join('')}</div>`;
     }
 
     // Pending expenses are the owner's approval queue, so — as on the desktop
